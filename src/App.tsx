@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 import { useEffect } from "react";
@@ -14,6 +15,9 @@ import { useAppStore } from "./store/useAppStore";
 
 export default function App() {
   const bootstrap = useAppStore((s) => s.bootstrap);
+  const refreshSnapshots = useAppStore((s) => s.refreshSnapshots);
+  const refreshGitHub = useAppStore((s) => s.refreshGitHub);
+  const showToast = useAppStore((s) => s.showToast);
   const activeTab = useAppStore((s) => s.activeTab);
   const theme = useAppStore((s) => s.config?.theme ?? "system");
   const toast = useAppStore((s) => s.toast);
@@ -21,6 +25,36 @@ export default function App() {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+    let unlistenAuto: (() => void) | null = null;
+    let unlistenTray: (() => void) | null = null;
+
+    void listen<{ ok: boolean; message: string }>("auto-backup-event", (ev) => {
+      showToast(ev.payload.ok ? "success" : "error", ev.payload.message);
+      void refreshSnapshots();
+      void refreshGitHub();
+    }).then((fn) => {
+      unlistenAuto = fn;
+    });
+
+    void listen<{ kind: "success" | "error" | "info"; message: string }>(
+      "tray-action-event",
+      (ev) => {
+        showToast(ev.payload.kind, ev.payload.message);
+        void refreshSnapshots();
+        void refreshGitHub();
+      }
+    ).then((fn) => {
+      unlistenTray = fn;
+    });
+
+    return () => {
+      unlistenAuto?.();
+      unlistenTray?.();
+    };
+  }, [refreshGitHub, refreshSnapshots, showToast]);
 
   useEffect(() => {
     const root = document.documentElement;

@@ -5,6 +5,8 @@ pub mod github;
 pub mod manifest;
 pub mod models;
 pub mod scanner;
+pub mod tray;
+pub mod watcher;
 
 use backup::{
     batch_backup_games, compute_live_content_hash, create_backup, delete_snapshot,
@@ -493,6 +495,8 @@ async fn get_game_cover(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state = Arc::new(AppState::new());
+    let state_for_setup = Arc::clone(&app_state);
+    let state_for_close = Arc::clone(&app_state);
 
     tauri::Builder::default()
         .manage(app_state)
@@ -502,13 +506,44 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--silent"]),
         ))
-        .setup(|app| {
-            #[cfg(target_os = "windows")]
-            if let Some(window) = app.get_webview_window("main") {
-                if window_vibrancy::apply_mica(&window, None).is_err() {
-                    let _ = window_vibrancy::apply_acrylic(&window, Some((24, 26, 32, 180)));
+        .on_window_event(move |window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let minimize_to_tray = state_for_close.config.read().unwrap().minimize_to_tray;
+                if minimize_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
                 }
             }
+        })
+        .setup(move |app| {
+            let silent = std::env::args().any(|a| a == "--silent");
+            if let Some(window) = app.get_webview_window("main") {
+                #[cfg(target_os = "windows")]
+                {
+                    if window_vibrancy::apply_mica(&window, None).is_err() {
+                        let _ = window_vibrancy::apply_acrylic(&window, Some((24, 26, 32, 180)));
+                    }
+                }
+                if silent {
+                    let _ = window.hide();
+                }
+            }
+
+            // Pre-populate scan cache silently in background so watcher & tray work even before UI opens
+            let st_bg = Arc::clone(&state_for_setup);
+            tauri::async_runtime::spawn(async move {
+                let _ = tokio::task::spawn_blocking(move || {
+                    if let Ok(manifest) = st_bg.get_or_load_manifest() {
+                        let cfg = st_bg.config.read().unwrap().clone();
+                        let res = scanner::scan_all_games(&manifest, &cfg);
+                        *st_bg.last_scan.write().unwrap() = res.games;
+                    }
+                })
+                .await;
+            });
+
+            let _ = tray::setup_system_tray(app.handle(), Arc::clone(&state_for_setup));
+            watcher::spawn_process_watcher(app.handle().clone(), Arc::clone(&state_for_setup));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
