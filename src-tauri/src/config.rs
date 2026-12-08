@@ -145,24 +145,37 @@ pub fn ensure_vault_dirs(vault: &Path) -> Result<(), String> {
 
 pub fn build_http_client(cfg: &AppConfig) -> Result<reqwest::Client, String> {
     let mut builder = reqwest::Client::builder()
-        .user_agent("GameSaveManager/0.1")
-        .timeout(std::time::Duration::from_secs(60));
+        .user_agent("GameSaveManager/1.0")
+        .connect_timeout(std::time::Duration::from_secs(20))
+        .read_timeout(std::time::Duration::from_secs(180))
+        .tcp_keepalive(Some(std::time::Duration::from_secs(30)))
+        // HTTP/1.1 avoids HTTP/2 stream resets and stalls through local proxies on large uploads
+        .http1_only();
 
-    if let Some(ref manual) = cfg.manual_proxy_url {
+    if cfg.use_system_proxy {
+        if let Some(sys_proxy) = detect_windows_system_proxy() {
+            let proxy = reqwest::Proxy::all(&sys_proxy)
+                .map_err(|e| format!("系统代理格式无效 ({sys_proxy}): {e}"))?;
+            builder = builder.proxy(proxy);
+        } else {
+            builder = builder.no_proxy();
+        }
+    } else if let Some(ref manual) = cfg.manual_proxy_url {
         let trimmed = manual.trim();
         if !trimmed.is_empty() {
-            let proxy = reqwest::Proxy::all(trimmed).map_err(|e| format!("代理格式无效: {e}"))?;
+            let normalized = if trimmed.contains("://") {
+                trimmed.to_string()
+            } else {
+                format!("http://{trimmed}")
+            };
+            let proxy = reqwest::Proxy::all(&normalized)
+                .map_err(|e| format!("手动代理格式无效 ({normalized}): {e}"))?;
             builder = builder.proxy(proxy);
-            return builder.build().map_err(|e| format!("创建网络客户端失败: {e}"));
+        } else {
+            builder = builder.no_proxy();
         }
-    }
-
-    if !cfg.use_system_proxy {
+    } else {
         builder = builder.no_proxy();
-    } else if let Some(sys_proxy) = detect_windows_system_proxy() {
-        if let Ok(proxy) = reqwest::Proxy::all(&sys_proxy) {
-            builder = builder.proxy(proxy);
-        }
     }
 
     builder.build().map_err(|e| format!("创建网络客户端失败: {e}"))
@@ -173,42 +186,53 @@ pub fn detect_windows_system_proxy() -> Option<String> {
     use winreg::enums::HKEY_CURRENT_USER;
     use winreg::RegKey;
 
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let key = hkcu
+    if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings")
-        .ok()?;
-    let enabled: u32 = key.get_value("ProxyEnable").ok()?;
-    if enabled == 0 {
-        return None;
-    }
-    let server: String = key.get_value("ProxyServer").ok()?;
-    let server = server.trim();
-    if server.is_empty() {
-        return None;
-    }
-    // ProxyServer may be "127.0.0.1:7890" or "http=127.0.0.1:7890;https=127.0.0.1:7890"
-    let addr = if server.contains('=') {
-        server
-            .split(';')
-            .find_map(|part| {
-                let mut kv = part.splitn(2, '=');
-                let k = kv.next()?.trim().to_ascii_lowercase();
-                let v = kv.next()?.trim();
-                if k == "https" || k == "http" {
-                    Some(v.to_string())
-                } else {
-                    None
+    {
+        let enabled: u32 = key.get_value("ProxyEnable").unwrap_or(0);
+        if enabled != 0 {
+            if let Ok(server) = key.get_value::<String, _>("ProxyServer") {
+                let server = server.trim();
+                if !server.is_empty() {
+                    let addr = if server.contains('=') {
+                        server.split(';').find_map(|part| {
+                            let mut kv = part.splitn(2, '=');
+                            let k = kv.next()?.trim().to_ascii_lowercase();
+                            let v = kv.next()?.trim();
+                            if k == "https" || k == "http" {
+                                Some(v.to_string())
+                            } else {
+                                None
+                            }
+                        })
+                    } else {
+                        Some(server.to_string())
+                    };
+                    if let Some(a) = addr {
+                        return Some(if a.contains("://") {
+                            a
+                        } else {
+                            format!("http://{a}")
+                        });
+                    }
                 }
-            })?
-    } else {
-        server.to_string()
-    };
-
-    if addr.contains("://") {
-        Some(addr)
-    } else {
-        Some(format!("http://{addr}"))
+            }
+        }
     }
+
+    for var in ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] {
+        if let Ok(val) = std::env::var(var) {
+            let v = val.trim();
+            if !v.is_empty() {
+                return Some(if v.contains("://") {
+                    v.to_string()
+                } else {
+                    format!("http://{v}")
+                });
+            }
+        }
+    }
+    None
 }
 
 #[cfg(not(windows))]

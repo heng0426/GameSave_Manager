@@ -80,6 +80,11 @@ fn get_config(state: State<'_, Arc<AppState>>) -> AppConfig {
 }
 
 #[tauri::command]
+fn get_system_proxy() -> Option<String> {
+    config::detect_windows_system_proxy()
+}
+
+#[tauri::command]
 fn save_app_config(
     state: State<'_, Arc<AppState>>,
     new_config: AppConfig,
@@ -581,6 +586,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             get_config,
+            get_system_proxy,
             save_app_config,
             set_vault_path,
             scan_games,

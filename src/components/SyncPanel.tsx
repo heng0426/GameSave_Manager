@@ -229,7 +229,7 @@ export function SyncPanel() {
                     点击页面底部 <strong className="text-[var(--text-primary)]">Generate token</strong>，复制生成的 <code className="rounded bg-[var(--glass-input)] px-1.5 py-0.5 text-[12px] text-[var(--text-primary)]">ghp_...</code> 令牌粘贴到上方输入框并点击「连接」。
                   </li>
                   <li>
-                    首次连接后若提示仓库尚未创建，点击「一键创建私有库」即可自动建库；后续 &gt;50MB 超大 3A 存档会自动走 Releases 附件通道同步。
+                    首次连接后若提示仓库尚未创建，点击「一键创建私有库」即可自动建库；后续 &gt;5MB 中大体积 3A 存档会自动走 Releases 原始二进制通道加速上传（免 Base64 膨胀，单档支持 2GB）。
                   </li>
                 </ol>
 

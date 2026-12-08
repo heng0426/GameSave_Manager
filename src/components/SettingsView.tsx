@@ -45,14 +45,23 @@ export function SettingsView() {
 
   const [deviceName, setDeviceName] = useState("");
   const [proxyUrl, setProxyUrl] = useState("");
+  const [systemProxy, setSystemProxy] = useState<string | null>(null);
   const [sgdbKey, setSgdbKey] = useState("");
   const [appVersion, setAppVersion] = useState("1.0.1");
+
+  const refreshSystemProxy = () => {
+    api
+      .getSystemProxy()
+      .then(setSystemProxy)
+      .catch(() => setSystemProxy(null));
+  };
 
   useEffect(() => {
     api
       .getAppInfo()
       .then((info) => setAppVersion(info.version))
       .catch(() => {});
+    refreshSystemProxy();
   }, []);
 
   useEffect(() => {
@@ -254,23 +263,56 @@ export function SettingsView() {
               <span className="text-[14px]">自动读取 Windows 系统代理</span>
               <ToggleSwitch
                 checked={config.use_system_proxy}
-                onChange={(v) => void patchConfig({ use_system_proxy: v })}
+                onChange={(v) => {
+                  void patchConfig({ use_system_proxy: v });
+                  if (v) refreshSystemProxy();
+                }}
               />
             </div>
 
-            <div className="flex items-center justify-between gap-4 px-4 py-3">
-              <span className="text-[14px] shrink-0">手动代理地址</span>
-              <input
-                type="text"
-                value={proxyUrl}
-                onChange={(e) => setProxyUrl(e.target.value)}
-                onBlur={() =>
-                  void patchConfig({ manual_proxy_url: proxyUrl.trim() || null })
-                }
-                placeholder="http://127.0.0.1:7890"
-                className="ios-input h-8 w-56 rounded-lg px-2.5 text-right text-[13px]"
-              />
-            </div>
+            {config.use_system_proxy ? (
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <span className="text-[14px] shrink-0">读取到的系统代理</span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`tabular rounded-lg px-2.5 py-1 text-[12px] font-medium ${
+                      systemProxy
+                        ? "bg-[var(--success)]/12 text-[var(--success)]"
+                        : "bg-[var(--glass-input)] text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {systemProxy ?? "未检测到系统代理（当前直连）"}
+                  </span>
+                  <button
+                    onClick={refreshSystemProxy}
+                    title="重新检测系统代理"
+                    className="ios-btn-glass flex h-7 w-7 items-center justify-center rounded-lg"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <span className="text-[14px] shrink-0">手动代理地址</span>
+                <input
+                  type="text"
+                  value={proxyUrl}
+                  onChange={(e) => setProxyUrl(e.target.value)}
+                  onBlur={() =>
+                    void patchConfig({ manual_proxy_url: proxyUrl.trim() || null })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      void patchConfig({ manual_proxy_url: proxyUrl.trim() || null });
+                      showToast("success", "手动代理已保存");
+                    }
+                  }}
+                  placeholder="http://127.0.0.1:7897"
+                  className="ios-input h-8 w-56 rounded-lg px-2.5 text-right text-[13px]"
+                />
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-4 px-4 py-3">
               <span className="text-[14px] shrink-0">SteamGridDB Key（可选）</span>

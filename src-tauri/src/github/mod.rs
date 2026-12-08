@@ -5,7 +5,8 @@ use crate::backup::SnapshotMeta;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const LARGE_FILE_THRESHOLD_BYTES: u64 = 50 * 1024 * 1024; // 50 MB
+// Files > 5 MB upload as raw binary GitHub Release Assets (avoids +33% Base64 JSON bloat & Contents API throttling)
+pub const LARGE_FILE_THRESHOLD_BYTES: u64 = 5 * 1024 * 1024; // 5 MB
 pub const LARGE_BLOBS_RELEASE_TAG: &str = "vault-large-blobs";
 
 const KEYRING_SERVICE: &str = "GameSaveManager";

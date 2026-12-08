@@ -6,7 +6,7 @@
 
 - **全平台自动识别（53,633+ 款游戏）**：内置压缩版开源 Ludusavi / PCGamingWiki 规则库（支持一键在线更新），覆盖 **Steam（含多账号） / Epic / GOG / Ubisoft / EA / Xbox**、常见学习版目录（Goldberg/GSE/CODEX/RUNE/EMPRESS/OnlineFix/FLT）、Windows 注册表存档与手动自定义路径，本机全盘扫描仅约 50–70ms。
 - **多版本时光机与安全恢复**：标准 Zip 快照 + SHA-256 变更去重 + 备注/星标保护（星标节点免自动清理）；恢复前自动拦截运行中的游戏进程并先创建「恢复前自动保护」快照；快照内使用抽象占位路径（如 `<winDocuments>`、`<steamUserData>`），换机从 GitHub 下拉可自动映射到新电脑真实路径。
-- **GitHub 纯 API 私有云同步**：无需本机安装 Git，PAT 令牌加密存入 Windows 凭据管理器，支持一键创建私有仓库；`<= 50MB` 走 Git Contents/Blob，`> 50MB` 自动切换 GitHub Releases 附件通道（单档最高支持 2GB）；支持自动读取 Windows 系统代理或手动 HTTP/SOCKS5 代理，多机冲突可视化三选一处理。
+- **GitHub 纯 API 私有云同步**：无需本机安装 Git，PAT 令牌加密存入 Windows 凭据管理器，支持一键创建私有仓库；`<= 5MB` 走 Git Contents/Blob，`> 5MB` 自动切换 GitHub Releases 原始二进制附件通道（无 Base64 膨胀、单档最高支持 2GB）；支持自动读取并展示 Windows 系统代理或手动 HTTP/SOCKS5 代理，多机冲突可视化三选一处理。
 - **现代化 iOS 毛玻璃体验**：Tauri v2（Rust + React 19 + Tailwind v4）+ Windows 原生 Mica/Acrylic 毛玻璃，浅/深色跟随系统，高清封面自动拉取（Steam CDN + 可选 SteamGridDB），进程监控退出 3 秒防抖自动备份，系统托盘常驻与 `--silent` 开机静默自启。
 - **非 C 盘存储隔离**：运行时本地备份库、封面缓存与规则库集中存放在用户指定的非 C 盘 Vault 目录；开发依赖与构建缓存隔离在 `D:\Develop` 与项目所在盘。
 

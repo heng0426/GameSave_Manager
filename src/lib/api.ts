@@ -22,6 +22,7 @@ export const api = {
   getAppInfo: () =>
     invoke<{ name: string; version: string; platform: string }>("get_app_info"),
   getConfig: () => invoke<AppConfig>("get_config"),
+  getSystemProxy: () => invoke<string | null>("get_system_proxy"),
   saveConfig: (newConfig: AppConfig) =>
     invoke<AppConfig>("save_app_config", { newConfig }),
   setVaultPath: (newPath: string, moveExisting: boolean) =>

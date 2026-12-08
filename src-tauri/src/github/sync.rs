@@ -448,8 +448,8 @@ mod tests {
     #[test]
     fn test_dual_channel_size_routing() {
         assert!(!should_use_release_channel(1024));
-        assert!(!should_use_release_channel(50 * 1024 * 1024));
-        assert!(should_use_release_channel(50 * 1024 * 1024 + 1));
+        assert!(!should_use_release_channel(5 * 1024 * 1024));
+        assert!(should_use_release_channel(5 * 1024 * 1024 + 1));
         assert!(should_use_release_channel(80 * 1024 * 1024)); // e.g. Black Myth: Wukong
     }
 

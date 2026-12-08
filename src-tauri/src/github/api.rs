@@ -286,6 +286,27 @@ pub async fn upload_release_asset(
     asset_name: &str,
     bytes: Vec<u8>,
 ) -> Result<(u64, String), String> {
+    // Clean up any stale/interrupted asset with the exact same name before uploading
+    if let Ok(list_resp) = client
+        .get(format!(
+            "{GH_API}/repos/{owner}/{repo}/releases/{release_id}/assets?per_page=100"
+        ))
+        .header(AUTHORIZATION, auth_header(token))
+        .header(ACCEPT, "application/vnd.github+json")
+        .send()
+        .await
+    {
+        if list_resp.status().is_success() {
+            if let Ok(existing) = list_resp.json::<Vec<AssetResp>>().await {
+                for a in existing {
+                    if a.name == asset_name {
+                        let _ = delete_release_asset(client, token, owner, repo, a.id).await;
+                    }
+                }
+            }
+        }
+    }
+
     let url = format!(
         "{GH_UPLOADS}/repos/{owner}/{repo}/releases/{release_id}/assets?name={asset_name}"
     );
