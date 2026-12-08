@@ -46,7 +46,7 @@ export function SettingsView() {
   const [deviceName, setDeviceName] = useState("");
   const [proxyUrl, setProxyUrl] = useState("");
   const [sgdbKey, setSgdbKey] = useState("");
-  const [appVersion, setAppVersion] = useState("1.0.0");
+  const [appVersion, setAppVersion] = useState("1.0.1");
 
   useEffect(() => {
     api

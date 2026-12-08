@@ -14,7 +14,7 @@
 
 - **Rust**：通过根目录 `rust-toolchain.toml` 选用 `D:\Develop\Rust` 中的 `stable` 工具链（`CARGO_HOME` / `RUSTUP_HOME` 均位于 `D:\Develop\Rust`）；构建脚本通过 [scripts/run-cargo.mjs](scripts/run-cargo.mjs) 自动将 `CARGO_TARGET_DIR` 隔离至本项目 `src-tauri/target`，不影响全局环境变量。
 - **Node.js / npm**：通过根目录 `.npmrc` 指定 `cache=D:\Develop\npm-cache`，依赖位于工作区 `node_modules/`。
-- **当前版本**：`V1.0.0`。
+- **当前版本**：`V1.0.1`。
 
 ## 本地运行、测试与打包
 

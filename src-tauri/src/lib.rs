@@ -494,24 +494,32 @@ async fn get_game_cover(
 
 #[tauri::command]
 fn open_in_explorer(path: String) -> Result<(), String> {
-    let target = PathBuf::from(path.trim());
-    if !target.exists() {
-        return Err(format!("路径不存在: {}", target.display()));
+    let normalized = path.trim().replace('/', "\\");
+    let raw_target = PathBuf::from(&normalized);
+    if !raw_target.exists() {
+        return Err(format!("路径不存在: {}", raw_target.display()));
     }
+    // Always open the containing save folder directly
+    let folder = if raw_target.is_file() {
+        raw_target
+            .parent()
+            .map(PathBuf::from)
+            .unwrap_or(raw_target)
+    } else {
+        raw_target
+    };
+    let folder_str = folder.to_string_lossy().replace('/', "\\");
     #[cfg(target_os = "windows")]
     {
-        let mut cmd = std::process::Command::new("explorer.exe");
-        if target.is_file() {
-            cmd.arg(format!("/select,{}", target.to_string_lossy()));
-        } else {
-            cmd.arg(&target);
-        }
-        cmd.spawn()
+        std::process::Command::new("explorer.exe")
+            .arg(&folder_str)
+            .spawn()
             .map_err(|e| format!("无法打开资源管理器: {e}"))?;
         Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
+        let _ = folder_str;
         Err("当前仅支持 Windows 资源管理器打开".to_string())
     }
 }

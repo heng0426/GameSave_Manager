@@ -71,6 +71,27 @@ export function GameDetailDrawer() {
   );
   const cloudIds = new Set((syncInfo?.remote_snapshots ?? []).map((r) => r.meta.id));
 
+  // Normalize all save entries into unique Windows directory paths for display & opening
+  const saveFolders: string[] = [];
+  if (game) {
+    const seen = new Set<string>();
+    for (const sp of game.save_paths) {
+      const normalized = sp.resolved_path.replace(/\//g, "\\").replace(/\\+$/, "");
+      let dirPath = normalized;
+      if (!sp.is_dir) {
+        const lastSep = normalized.lastIndexOf("\\");
+        if (lastSep > 2) {
+          dirPath = normalized.slice(0, lastSep);
+        }
+      }
+      const key = dirPath.toLowerCase();
+      if (dirPath && !seen.has(key)) {
+        seen.add(key);
+        saveFolders.push(dirPath);
+      }
+    }
+  }
+
   const heroUrl = toAssetUrl(coverAssets?.hero_path ?? coverAssets?.cover_path);
   const latestLocal = localSnaps[0] ?? null;
   const isBackingUp = game ? busyAction === `backup:${game.slug}` : false;
@@ -412,7 +433,7 @@ export function GameDetailDrawer() {
                   <span className="flex items-center gap-1.5">
                     <FolderOpen className="h-3.5 w-3.5" />
                     <span>
-                      存档位置 ({game.save_paths.length} 路径
+                      存档位置 ({saveFolders.length} 文件夹
                       {game.registry_keys.length > 0 ? ` · ${game.registry_keys.length} 注册表` : ""})
                     </span>
                   </span>
@@ -422,15 +443,15 @@ export function GameDetailDrawer() {
                 </button>
                 {showPaths && (
                   <div className="glass-card mt-2 divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl text-[12px]">
-                    {game.save_paths.map((sp) => (
+                    {saveFolders.map((folderPath) => (
                       <button
-                        key={sp.resolved_path}
-                        onClick={() => void openSaveFolder(sp.resolved_path)}
+                        key={folderPath}
+                        onClick={() => void openSaveFolder(folderPath)}
                         className="group flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--glass-hover)]"
-                        title={`点击打开文件夹：${sp.resolved_path}`}
+                        title={`点击打开文件夹：${folderPath}`}
                       >
                         <span className="truncate text-[var(--text-primary)] group-hover:text-[var(--accent)]">
-                          {sp.resolved_path}
+                          {folderPath}
                         </span>
                         <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--accent)]" />
                       </button>

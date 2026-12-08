@@ -77,6 +77,24 @@ pub fn normalize_slashes(p: &str) -> String {
     s.trim_end_matches('/').to_string()
 }
 
+/// Convert a path to native Windows backslashes so display & `explorer.exe` always work cleanly.
+pub fn to_native_path(p: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let s = p.to_string_lossy().replace('/', "\\");
+        let trimmed = s.trim_end_matches('\\');
+        if trimmed.ends_with(':') {
+            PathBuf::from(format!("{trimmed}\\"))
+        } else {
+            PathBuf::from(trimmed)
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        p.to_path_buf()
+    }
+}
+
 /// Expand a Ludusavi placeholder template into 0..N concrete candidate filesystem paths.
 /// Supports `<storeUserId>` expanding across all discovered Steam accounts and glob wildcards.
 pub fn expand_template_paths(
@@ -169,15 +187,16 @@ pub fn expand_template_paths(
         if candidate.contains('*') || candidate.contains('?') {
             if let Ok(paths) = glob::glob(&candidate) {
                 for entry in paths.flatten() {
-                    let key = entry.to_string_lossy().to_ascii_lowercase();
+                    let native = to_native_path(&entry);
+                    let key = native.to_string_lossy().to_ascii_lowercase();
                     if seen.insert(key) {
-                        let abs = abstract_local_path(&entry, dirs, install_dir, preferred_steam_user);
-                        out.push((abs, entry));
+                        let abs = abstract_local_path(&native, dirs, install_dir, preferred_steam_user);
+                        out.push((abs, native));
                     }
                 }
             }
         } else {
-            let pb = PathBuf::from(&candidate);
+            let pb = to_native_path(&PathBuf::from(&candidate));
             if pb.exists() {
                 let key = pb.to_string_lossy().to_ascii_lowercase();
                 if seen.insert(key) {
