@@ -1,71 +1,79 @@
-import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Square, X, Gamepad2 } from "lucide-react";
-
-interface AppInfo {
-  name: string;
-  version: string;
-  platform: string;
-}
+import { AnimatePresence, motion } from "framer-motion";
+import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { useEffect } from "react";
+import { AddCustomGameModal } from "./components/AddCustomGameModal";
+import { ConflictModal } from "./components/ConflictModal";
+import { GameDetailDrawer } from "./components/GameDetailDrawer";
+import { GameGrid } from "./components/GameGrid";
+import { SettingsView } from "./components/SettingsView";
+import { Sidebar } from "./components/Sidebar";
+import { SyncPanel } from "./components/SyncPanel";
+import { TitleBar } from "./components/TitleBar";
+import { VaultOnboardingModal } from "./components/VaultOnboardingModal";
+import { useAppStore } from "./store/useAppStore";
 
 export default function App() {
-  const [info, setInfo] = useState<AppInfo | null>(null);
+  const bootstrap = useAppStore((s) => s.bootstrap);
+  const activeTab = useAppStore((s) => s.activeTab);
+  const theme = useAppStore((s) => s.config?.theme ?? "system");
+  const toast = useAppStore((s) => s.toast);
 
   useEffect(() => {
-    invoke<AppInfo>("get_app_info")
-      .then(setInfo)
-      .catch(() => setInfo({ name: "GameSave Manager", version: "0.1.0", platform: "preview" }));
-  }, []);
+    void bootstrap();
+  }, [bootstrap]);
 
-  const win = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window ? getCurrentWindow() : null;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "system") {
+      root.removeAttribute("data-theme");
+    } else {
+      root.setAttribute("data-theme", theme);
+    }
+  }, [theme]);
 
   return (
-    <div className="glass-surface flex h-screen w-screen flex-col overflow-hidden rounded-xl border border-[var(--glass-border)]">
-      <header
-        data-tauri-drag-region
-        className="flex h-11 shrink-0 items-center justify-between px-4 border-b border-[var(--glass-border)]"
-      >
-        <div className="flex items-center gap-2 pointer-events-none">
-          <Gamepad2 className="h-4 w-4 text-[var(--accent)]" />
-          <span className="text-sm font-semibold tracking-tight">{info?.name ?? "GameSave Manager"}</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => win?.minimize()}
-            className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-            aria-label="最小化"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={() => win?.toggleMaximize()}
-            className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-            aria-label="最大化"
-          >
-            <Square className="h-3 w-3" />
-          </button>
-          <button
-            onClick={() => win?.close()}
-            className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-red-500/90 hover:text-white transition-colors"
-            aria-label="关闭"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </header>
+    <div className="glass-surface relative flex h-screen w-screen flex-col overflow-hidden rounded-xl border border-[var(--glass-border)]">
+      <TitleBar />
 
-      <main className="flex flex-1 items-center justify-center p-8">
-        <div className="glass-card flex flex-col items-center gap-3 rounded-3xl px-10 py-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent)] text-white shadow-lg">
-            <Gamepad2 className="h-7 w-7" />
-          </div>
-          <h1 className="text-lg font-semibold">GameSave Manager</h1>
-          <span className="rounded-full bg-black/5 dark:bg-white/10 px-3 py-1 text-xs text-[var(--text-secondary)]">
-            v{info?.version ?? "0.1.0"} · {info?.platform ?? "loading"}
-          </span>
-        </div>
-      </main>
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar />
+
+        <main className="relative flex-1 overflow-hidden">
+          {activeTab === "library" && <GameGrid />}
+          {activeTab === "sync" && <SyncPanel />}
+          {activeTab === "settings" && <SettingsView />}
+        </main>
+      </div>
+
+      <GameDetailDrawer />
+      <ConflictModal />
+      <AddCustomGameModal />
+      <VaultOnboardingModal />
+
+      {/* Floating iOS Toast Capsule */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.id}
+            initial={{ y: 24, opacity: 0, scale: 0.96 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 16, opacity: 0, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+            className="glass-elevated fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium"
+          >
+            {toast.kind === "success" && (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
+            )}
+            {toast.kind === "error" && (
+              <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
+            )}
+            {toast.kind === "info" && (
+              <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+            )}
+            <span>{toast.message}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

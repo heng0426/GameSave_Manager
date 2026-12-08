@@ -1,5 +1,6 @@
 pub mod backup;
 pub mod config;
+pub mod cover;
 pub mod github;
 pub mod manifest;
 pub mod models;
@@ -478,6 +479,17 @@ async fn github_sync_all(state: State<'_, Arc<AppState>>) -> Result<SyncAllOutco
     sync_all_with_github(&cfg, &token, &owner, &repo).await
 }
 
+#[tauri::command]
+async fn get_game_cover(
+    state: State<'_, Arc<AppState>>,
+    game_slug: String,
+    game_name: String,
+    steam_app_id: Option<u32>,
+) -> Result<cover::CoverAssets, String> {
+    let cfg = state.config.read().unwrap().clone();
+    cover::fetch_or_get_cover(&cfg, &game_slug, &game_name, steam_app_id).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state = Arc::new(AppState::new());
@@ -526,7 +538,8 @@ pub fn run() {
             github_push_snapshot,
             github_pull_snapshot,
             github_resolve_conflict,
-            github_sync_all
+            github_sync_all,
+            get_game_cover
         ])
         .run(tauri::generate_context!())
         .expect("error while running GameSave Manager");
