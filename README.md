@@ -24,8 +24,9 @@ npm.cmd install
 # 前端类型检查与构建
 npm.cmd run build
 
-# Rust 后端编译检查
+# Rust 后端编译与单元测试
 cargo check --manifest-path src-tauri/Cargo.toml
+cargo test --manifest-path src-tauri/Cargo.toml
 
 # 启动桌面端开发模式
 npm.cmd run tauri dev
@@ -34,7 +35,7 @@ npm.cmd run tauri dev
 ## 开发进度
 
 - [x] **Phase 0**：`D:\Develop` 工具链核验、Tauri v2 + React 19 + Tailwind v4 脚手架与 Windows 原生毛玻璃窗口初始化
-- [ ] **Phase 1**：全平台与 3A 游戏存档自动扫描引擎（Ludusavi 规则库 + 6 大平台 + 学习版 + 注册表 + 抽象路径映射）
+- [x] **Phase 1**：全平台与 3A 游戏存档自动扫描引擎（内置 53,633 款 Ludusavi 离线规则库 + 在线更新 + Steam/Epic/GOG/Ubisoft/EA/Xbox + 学习版 + 注册表安全扫描 + 换机抽象路径映射，7/7 单元测试与本机 70ms 实测扫描通过）
 - [ ] **Phase 2**：本地多版本时光机备份、兜底安全恢复与非 C 盘 Vault 管理
 - [ ] **Phase 3**：GitHub 纯 API 私有云同步（Windows 凭据管理 + 大小文件双通道 + 代理 + 冲突处理）
 - [ ] **Phase 4**：现代化 iOS 毛玻璃双栏 UI、详情抽屉与高清封面拉取

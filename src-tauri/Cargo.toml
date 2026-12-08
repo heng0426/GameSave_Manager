@@ -20,5 +20,18 @@ tauri-plugin-autostart = "2"
 window-vibrancy = "0.6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_yaml = "0.9"
 tokio = { version = "1", features = ["full"] }
 thiserror = "2"
+flate2 = "1"
+walkdir = "2"
+glob = "0.3"
+dirs = "6"
+chrono = { version = "0.4", features = ["serde"] }
+sha2 = "0.10"
+hex = "0.4"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "socks"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
