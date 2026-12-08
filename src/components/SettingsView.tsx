@@ -46,6 +46,14 @@ export function SettingsView() {
   const [deviceName, setDeviceName] = useState("");
   const [proxyUrl, setProxyUrl] = useState("");
   const [sgdbKey, setSgdbKey] = useState("");
+  const [appVersion, setAppVersion] = useState("1.0.0");
+
+  useEffect(() => {
+    api
+      .getAppInfo()
+      .then((info) => setAppVersion(info.version))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (config) {
@@ -318,6 +326,21 @@ export function SettingsView() {
                 </button>
               </div>
             )}
+          </div>
+        </section>
+
+        {/* About */}
+        <section>
+          <div className="mb-2 px-1 text-[12px] font-medium text-[var(--text-secondary)]">
+            关于
+          </div>
+          <div className="glass-card rounded-2xl">
+            <div className="flex items-center justify-between px-4 py-3">
+              <span className="text-[14px]">当前版本</span>
+              <span className="tabular rounded-full bg-[var(--glass-input)] px-3 py-0.5 text-[12px] font-medium text-[var(--text-secondary)]">
+                V{appVersion}
+              </span>
+            </div>
           </div>
         </section>
       </div>

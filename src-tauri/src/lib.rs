@@ -492,6 +492,30 @@ async fn get_game_cover(
     cover::fetch_or_get_cover(&cfg, &game_slug, &game_name, steam_app_id).await
 }
 
+#[tauri::command]
+fn open_in_explorer(path: String) -> Result<(), String> {
+    let target = PathBuf::from(path.trim());
+    if !target.exists() {
+        return Err(format!("路径不存在: {}", target.display()));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new("explorer.exe");
+        if target.is_file() {
+            cmd.arg(format!("/select,{}", target.to_string_lossy()));
+        } else {
+            cmd.arg(&target);
+        }
+        cmd.spawn()
+            .map_err(|e| format!("无法打开资源管理器: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("当前仅支持 Windows 资源管理器打开".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state = Arc::new(AppState::new());
@@ -574,7 +598,8 @@ pub fn run() {
             github_pull_snapshot,
             github_resolve_conflict,
             github_sync_all,
-            get_game_cover
+            get_game_cover,
+            open_in_explorer
         ])
         .run(tauri::generate_context!())
         .expect("error while running GameSave Manager");

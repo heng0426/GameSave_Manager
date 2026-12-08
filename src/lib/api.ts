@@ -19,6 +19,8 @@ import type {
 } from "../types";
 
 export const api = {
+  getAppInfo: () =>
+    invoke<{ name: string; version: string; platform: string }>("get_app_info"),
   getConfig: () => invoke<AppConfig>("get_config"),
   saveConfig: (newConfig: AppConfig) =>
     invoke<AppConfig>("save_app_config", { newConfig }),
@@ -104,6 +106,7 @@ export const api = {
 
   getGameCover: (gameSlug: string, gameName: string, steamAppId: number | null) =>
     invoke<CoverAssets>("get_game_cover", { gameSlug, gameName, steamAppId }),
+  openInExplorer: (path: string) => invoke<void>("open_in_explorer", { path }),
 };
 
 export function toAssetUrl(localPath: string | null | undefined): string | null {

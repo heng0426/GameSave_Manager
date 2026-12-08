@@ -1,5 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Gamepad2, Minus, Search, Square, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { api } from "../lib/api";
 import { useAppStore } from "../store/useAppStore";
 
 export function TitleBar() {
@@ -7,6 +9,14 @@ export function TitleBar() {
   const searchQuery = useAppStore((s) => s.searchQuery);
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
   const minimizeToTray = useAppStore((s) => s.config?.minimize_to_tray ?? false);
+  const [version, setVersion] = useState("1.0.0");
+
+  useEffect(() => {
+    api
+      .getAppInfo()
+      .then((info) => setVersion(info.version))
+      .catch(() => {});
+  }, []);
 
   const win =
     typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
@@ -32,6 +42,9 @@ export function TitleBar() {
           <Gamepad2 className="h-3.5 w-3.5" />
         </div>
         <span className="text-[13px] font-semibold tracking-tight">GameSave</span>
+        <span className="tabular rounded-full bg-[var(--glass-input)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+          V{version}
+        </span>
       </div>
 
       {activeTab === "library" ? (

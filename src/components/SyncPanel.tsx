@@ -1,9 +1,14 @@
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
   Cloud,
   CloudDownload,
   CloudUpload,
+  ExternalLink,
   Github,
   Loader2,
   Plus,
@@ -39,6 +44,7 @@ export function SyncPanel() {
   const [repoInput, setRepoInput] = useState(config?.github_repo ?? "gamesave-vault");
   const [connecting, setConnecting] = useState(false);
   const [creatingRepo, setCreatingRepo] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const summaries = Object.values(syncBySlug);
 
@@ -183,6 +189,67 @@ export function SyncPanel() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Collapsible GitHub PAT Connection Guide */}
+      <div className="glass-card mt-3 overflow-hidden rounded-2xl">
+        <button
+          onClick={() => setShowGuide((v) => !v)}
+          className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-[var(--glass-hover)]"
+        >
+          <span className="flex items-center gap-2 text-[13px] font-medium">
+            <BookOpen className="h-4 w-4 text-[var(--accent)]" />
+            <span>连接教程：如何获取 GitHub PAT 令牌</span>
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 text-[var(--text-secondary)] transition-transform duration-200 ${
+              showGuide ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        <AnimatePresence initial={false}>
+          {showGuide && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="overflow-hidden border-t border-[var(--glass-border)]"
+            >
+              <div className="space-y-2.5 px-4 py-3.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                <ol className="list-decimal space-y-1.5 pl-4">
+                  <li>
+                    点击下方按钮进入 GitHub 的 <strong className="text-[var(--text-primary)]">Personal Access Token (Classic)</strong> 创建页面。
+                  </li>
+                  <li>
+                    <strong className="text-[var(--text-primary)]">Expiration</strong> 建议选长期或 No expiration，确保勾选 <strong className="text-[var(--text-primary)]">repo</strong> 权限（用于读写私有存档库与大文件 Releases）。
+                  </li>
+                  <li>
+                    点击页面底部 <strong className="text-[var(--text-primary)]">Generate token</strong>，复制生成的 <code className="rounded bg-[var(--glass-input)] px-1.5 py-0.5 text-[12px] text-[var(--text-primary)]">ghp_...</code> 令牌粘贴到上方输入框并点击「连接」。
+                  </li>
+                  <li>
+                    首次连接后若提示仓库尚未创建，点击「一键创建私有库」即可自动建库；后续 &gt;50MB 超大 3A 存档会自动走 Releases 附件通道同步。
+                  </li>
+                </ol>
+
+                <div className="pt-1">
+                  <button
+                    onClick={() =>
+                      void openUrl(
+                        "https://github.com/settings/tokens/new?description=GameSave+Manager&scopes=repo"
+                      )
+                    }
+                    className="ios-btn-glass inline-flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-[12px] font-medium text-[var(--accent)]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>打开 GitHub 一键创建 PAT 页面</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Sync List */}

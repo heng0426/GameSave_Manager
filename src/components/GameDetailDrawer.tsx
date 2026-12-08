@@ -1,11 +1,12 @@
-import { openPath } from "@tauri-apps/plugin-opener";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   Archive,
   Check,
+  ChevronDown,
   CloudDownload,
   CloudUpload,
+  ExternalLink,
   FolderOpen,
   Laptop,
   Loader2,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import {
+  api,
   fallbackGradientForSlug,
   formatBytes,
   formatExactTime,
@@ -42,12 +44,21 @@ export function GameDetailDrawer() {
   const pullSnapshot = useAppStore((s) => s.pullSnapshot);
   const setConflictTarget = useAppStore((s) => s.setConflictTarget);
   const removeCustomGame = useAppStore((s) => s.removeCustomGame);
+  const showToast = useAppStore((s) => s.showToast);
 
   const [backupNote, setBackupNote] = useState("");
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [editingSnapId, setEditingSnapId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState("");
-  const [showPaths, setShowPaths] = useState(false);
+  const [showPaths, setShowPaths] = useState(true);
+
+  const openSaveFolder = async (targetPath: string) => {
+    try {
+      await api.openInExplorer(targetPath);
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
 
   const game = selectedSlug ? games.find((g) => g.slug === selectedSlug) ?? null : null;
   const localSnaps = selectedSlug ? snapshotsBySlug[selectedSlug] ?? [] : [];
@@ -392,32 +403,43 @@ export function GameDetailDrawer() {
                 </div>
               )}
 
-              {/* Collapsible save paths footer */}
+              {/* Clickable save paths section */}
               <div className="mt-4">
                 <button
                   onClick={() => setShowPaths((v) => !v)}
-                  className="flex items-center gap-1.5 px-1 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="flex w-full items-center justify-between px-1 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                  <span>
-                    存档位置 ({game.save_paths.length} 路径
-                    {game.registry_keys.length > 0 ? ` · ${game.registry_keys.length} 注册表` : ""})
+                  <span className="flex items-center gap-1.5">
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    <span>
+                      存档位置 ({game.save_paths.length} 路径
+                      {game.registry_keys.length > 0 ? ` · ${game.registry_keys.length} 注册表` : ""})
+                    </span>
                   </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${showPaths ? "rotate-180" : ""}`}
+                  />
                 </button>
                 {showPaths && (
-                  <div className="glass-card mt-2 space-y-1.5 rounded-2xl p-3 text-[11px]">
+                  <div className="glass-card mt-2 divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl text-[12px]">
                     {game.save_paths.map((sp) => (
                       <button
                         key={sp.resolved_path}
-                        onClick={() => void openPath(sp.resolved_path)}
-                        className="block w-full truncate text-left text-[var(--text-secondary)] hover:text-[var(--accent)]"
-                        title={`点击打开：${sp.resolved_path}`}
+                        onClick={() => void openSaveFolder(sp.resolved_path)}
+                        className="group flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--glass-hover)]"
+                        title={`点击打开文件夹：${sp.resolved_path}`}
                       >
-                        {sp.resolved_path}
+                        <span className="truncate text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+                          {sp.resolved_path}
+                        </span>
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--accent)]" />
                       </button>
                     ))}
                     {game.registry_keys.map((rk) => (
-                      <div key={rk.key_path} className="truncate text-[var(--text-secondary)]">
+                      <div
+                        key={rk.key_path}
+                        className="truncate px-3 py-2 text-[11px] text-[var(--text-secondary)]"
+                      >
                         REG: {rk.key_path}
                       </div>
                     ))}
