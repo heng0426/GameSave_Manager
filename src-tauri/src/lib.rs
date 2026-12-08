@@ -1,12 +1,20 @@
+pub mod backup;
 pub mod config;
 pub mod manifest;
 pub mod models;
 pub mod scanner;
 
+use backup::{
+    batch_backup_games, compute_live_content_hash, create_backup, delete_snapshot,
+    find_running_process, init_or_move_vault, list_all_snapshots, list_snapshots,
+    restore_snapshot, update_snapshot_meta, BackupOutcome, BatchBackupItem, RestoreOutcome,
+    SnapshotMeta,
+};
 use config::{load_config, save_config, AppConfig};
 use manifest::{load_manifest, update_manifest_online, ManifestIndex};
-use models::{slugify, CustomGameInput, CustomGameRule, ManifestStats, ScanResult};
+use models::{slugify, CustomGameInput, CustomGameRule, DetectedGame, ManifestStats, ScanResult};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use tauri::{Manager, State};
@@ -14,6 +22,7 @@ use tauri::{Manager, State};
 pub struct AppState {
     pub config: RwLock<AppConfig>,
     pub manifest: RwLock<Option<Arc<ManifestIndex>>>,
+    pub last_scan: RwLock<Vec<DetectedGame>>,
 }
 
 impl AppState {
@@ -21,6 +30,7 @@ impl AppState {
         Self {
             config: RwLock::new(load_config()),
             manifest: RwLock::new(None),
+            last_scan: RwLock::new(Vec::new()),
         }
     }
 
@@ -57,10 +67,31 @@ fn get_config(state: State<'_, Arc<AppState>>) -> AppConfig {
 }
 
 #[tauri::command]
-fn save_app_config(state: State<'_, Arc<AppState>>, new_config: AppConfig) -> Result<AppConfig, String> {
+fn save_app_config(
+    state: State<'_, Arc<AppState>>,
+    new_config: AppConfig,
+) -> Result<AppConfig, String> {
     save_config(&new_config)?;
     *state.config.write().unwrap() = new_config.clone();
     Ok(new_config)
+}
+
+#[tauri::command]
+async fn set_vault_path(
+    state: State<'_, Arc<AppState>>,
+    new_path: String,
+    move_existing: bool,
+) -> Result<AppConfig, String> {
+    let st = Arc::clone(&state);
+    tokio::task::spawn_blocking(move || {
+        let old = st.config.read().unwrap().clone();
+        let updated = init_or_move_vault(&old, &new_path, move_existing)?;
+        *st.config.write().unwrap() = updated.clone();
+        *st.manifest.write().unwrap() = None;
+        Ok(updated)
+    })
+    .await
+    .map_err(|e| format!("配置 Vault 异常: {e}"))?
 }
 
 #[tauri::command]
@@ -69,7 +100,9 @@ async fn scan_games(state: State<'_, Arc<AppState>>) -> Result<ScanResult, Strin
     tokio::task::spawn_blocking(move || {
         let manifest = st.get_or_load_manifest()?;
         let cfg = st.config.read().unwrap().clone();
-        Ok(scanner::scan_all_games(&manifest, &cfg))
+        let res = scanner::scan_all_games(&manifest, &cfg);
+        *st.last_scan.write().unwrap() = res.games.clone();
+        Ok(res)
     })
     .await
     .map_err(|e| format!("扫描线程异常: {e}"))?
@@ -94,7 +127,6 @@ async fn get_manifest_stats(state: State<'_, Arc<AppState>>) -> Result<ManifestS
 async fn update_manifest(state: State<'_, Arc<AppState>>) -> Result<ManifestStats, String> {
     let cfg = state.config.read().unwrap().clone();
     let stats = update_manifest_online(&cfg).await?;
-    // Invalidate cached manifest so next scan uses updated rules
     *state.manifest.write().unwrap() = None;
     Ok(stats)
 }
@@ -134,6 +166,104 @@ fn remove_custom_game(state: State<'_, Arc<AppState>>, game_id: String) -> Resul
     Ok(())
 }
 
+#[tauri::command]
+async fn backup_game(
+    state: State<'_, Arc<AppState>>,
+    game: DetectedGame,
+    note: Option<String>,
+    skip_if_unchanged: Option<bool>,
+) -> Result<BackupOutcome, String> {
+    let cfg = state.config.read().unwrap().clone();
+    tokio::task::spawn_blocking(move || {
+        create_backup(&game, &cfg, note, false, skip_if_unchanged.unwrap_or(false))
+    })
+    .await
+    .map_err(|e| format!("备份线程异常: {e}"))?
+}
+
+#[tauri::command]
+async fn batch_backup_all(
+    state: State<'_, Arc<AppState>>,
+    games: Vec<DetectedGame>,
+) -> Result<Vec<BatchBackupItem>, String> {
+    let cfg = state.config.read().unwrap().clone();
+    tokio::task::spawn_blocking(move || Ok(batch_backup_games(&games, &cfg)))
+        .await
+        .map_err(|e| format!("批量备份异常: {e}"))?
+}
+
+#[tauri::command]
+async fn restore_game_snapshot(
+    state: State<'_, Arc<AppState>>,
+    game_slug: String,
+    snapshot_id: String,
+    live_game: Option<DetectedGame>,
+    target_steam_user: Option<String>,
+    force_ignore_running: Option<bool>,
+) -> Result<RestoreOutcome, String> {
+    let cfg = state.config.read().unwrap().clone();
+    tokio::task::spawn_blocking(move || {
+        restore_snapshot(
+            &game_slug,
+            &snapshot_id,
+            live_game.as_ref(),
+            &cfg,
+            target_steam_user.as_deref(),
+            force_ignore_running.unwrap_or(false),
+        )
+    })
+    .await
+    .map_err(|e| format!("恢复线程异常: {e}"))?
+}
+
+#[tauri::command]
+fn list_game_snapshots(state: State<'_, Arc<AppState>>, game_slug: String) -> Vec<SnapshotMeta> {
+    let vault = PathBuf::from(&state.config.read().unwrap().vault_path);
+    list_snapshots(&vault, &game_slug)
+}
+
+#[tauri::command]
+fn list_all_game_snapshots(
+    state: State<'_, Arc<AppState>>,
+) -> HashMap<String, Vec<SnapshotMeta>> {
+    let vault = PathBuf::from(&state.config.read().unwrap().vault_path);
+    list_all_snapshots(&vault)
+}
+
+#[tauri::command]
+fn update_snapshot(
+    state: State<'_, Arc<AppState>>,
+    game_slug: String,
+    snapshot_id: String,
+    note: Option<String>,
+    starred: Option<bool>,
+) -> Result<SnapshotMeta, String> {
+    let vault = PathBuf::from(&state.config.read().unwrap().vault_path);
+    update_snapshot_meta(&vault, &game_slug, &snapshot_id, note, starred)
+}
+
+#[tauri::command]
+fn delete_game_snapshot(
+    state: State<'_, Arc<AppState>>,
+    game_slug: String,
+    snapshot_id: String,
+) -> Result<(), String> {
+    let vault = PathBuf::from(&state.config.read().unwrap().vault_path);
+    delete_snapshot(&vault, &game_slug, &snapshot_id)
+}
+
+#[tauri::command]
+fn check_game_running(executable_hints: Vec<String>) -> Option<String> {
+    find_running_process(&executable_hints)
+}
+
+#[tauri::command]
+async fn get_game_live_hash(game: DetectedGame) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || compute_live_content_hash(&game))
+        .await
+        .map_err(|e| format!("计算哈希异常: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state = Arc::new(AppState::new());
@@ -159,11 +289,21 @@ pub fn run() {
             get_app_info,
             get_config,
             save_app_config,
+            set_vault_path,
             scan_games,
             get_manifest_stats,
             update_manifest,
             add_custom_game,
-            remove_custom_game
+            remove_custom_game,
+            backup_game,
+            batch_backup_all,
+            restore_game_snapshot,
+            list_game_snapshots,
+            list_all_game_snapshots,
+            update_snapshot,
+            delete_game_snapshot,
+            check_game_running,
+            get_game_live_hash
         ])
         .run(tauri::generate_context!())
         .expect("error while running GameSave Manager");
