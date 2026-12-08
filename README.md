@@ -37,7 +37,7 @@ npm.cmd run tauri dev
 - [x] **Phase 0**：`D:\Develop` 工具链核验、Tauri v2 + React 19 + Tailwind v4 脚手架与 Windows 原生毛玻璃窗口初始化
 - [x] **Phase 1**：全平台与 3A 游戏存档自动扫描引擎（内置 53,633 款 Ludusavi 离线规则库 + 在线更新 + Steam/Epic/GOG/Ubisoft/EA/Xbox + 学习版 + 注册表安全扫描 + 换机抽象路径映射，7/7 单元测试与本机 70ms 实测扫描通过）
 - [x] **Phase 2**：本地多版本时光机备份、兜底安全恢复与非 C 盘 Vault 管理（Zip 快照 + SHA-256 去重 + 备注/星标防清理 + 恢复前进程拦截与自动兜底 + 跨机抽象路径映射，8/8 单元与端到端测试通过）
-- [ ] **Phase 3**：GitHub 纯 API 私有云同步（Windows 凭据管理 + 大小文件双通道 + 代理 + 冲突处理）
+- [x] **Phase 3**：GitHub 纯 API 私有云同步（Windows 凭据管理加密存 PAT + 一键建私库 + `<=50MB` Git Blob / `>50MB` Releases 双通道 + 代理透传 + 多机冲突状态机与星标保留清理，11/11 项测试通过）
 - [ ] **Phase 4**：现代化 iOS 毛玻璃双栏 UI、详情抽屉与高清封面拉取
 - [ ] **Phase 5**：进程监控退出自动备份、系统托盘常驻与开机静默自启
 - [ ] **Phase 6**：全量回归测试与 Windows 安装包/便携版打包

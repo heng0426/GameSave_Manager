@@ -1,5 +1,6 @@
 pub mod backup;
 pub mod config;
+pub mod github;
 pub mod manifest;
 pub mod models;
 pub mod scanner;
@@ -10,7 +11,16 @@ use backup::{
     restore_snapshot, update_snapshot_meta, BackupOutcome, BatchBackupItem, RestoreOutcome,
     SnapshotMeta,
 };
-use config::{load_config, save_config, AppConfig};
+use config::{build_http_client, load_config, save_config, AppConfig};
+use github::api::{check_repo_exists, create_private_repo, verify_token};
+use github::sync::{
+    build_sync_overview, fetch_cloud_index, pull_snapshot_from_github, push_snapshot_to_github,
+    resolve_game_conflict, sync_all_with_github,
+};
+use github::{
+    delete_github_token, load_github_token, save_github_token, CloudSnapshotRecord,
+    ConflictResolution, GameSyncSummary, GitHubStatus, SyncAllOutcome,
+};
 use manifest::{load_manifest, update_manifest_online, ManifestIndex};
 use models::{slugify, CustomGameInput, CustomGameRule, DetectedGame, ManifestStats, ScanResult};
 use serde::Serialize;
@@ -264,6 +274,210 @@ async fn get_game_live_hash(game: DetectedGame) -> Result<String, String> {
         .map_err(|e| format!("计算哈希异常: {e}"))?
 }
 
+fn require_github_creds(cfg: &AppConfig) -> Result<(String, String, String), String> {
+    let token = load_github_token()?.ok_or_else(|| "请先在设置中连接 GitHub PAT 令牌".to_string())?;
+    let owner = cfg
+        .github_owner
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| "未检测到 GitHub 用户名，请重新验证 PAT".to_string())?;
+    let repo = cfg.github_repo.trim().to_string();
+    if repo.is_empty() {
+        return Err("请先设置 GitHub 私有仓库名称".to_string());
+    }
+    Ok((token, owner, repo))
+}
+
+#[tauri::command]
+async fn github_connect(
+    state: State<'_, Arc<AppState>>,
+    token: String,
+    repo_name: Option<String>,
+) -> Result<GitHubStatus, String> {
+    let token = token.trim().to_string();
+    if token.is_empty() {
+        return Err("PAT 令牌不能为空".to_string());
+    }
+    let mut cfg = state.config.read().unwrap().clone();
+    if let Some(rn) = repo_name {
+        if !rn.trim().is_empty() {
+            cfg.github_repo = rn.trim().to_string();
+        }
+    }
+    let client = build_http_client(&cfg)?;
+    let user = verify_token(&client, &token).await?;
+    save_github_token(&token)?;
+
+    cfg.github_owner = Some(user.login.clone());
+    save_config(&cfg)?;
+    *state.config.write().unwrap() = cfg.clone();
+
+    let repo_exists = check_repo_exists(&client, &token, &user.login, &cfg.github_repo)
+        .await
+        .unwrap_or(false);
+
+    Ok(GitHubStatus {
+        connected: true,
+        has_token: true,
+        username: Some(user.login.clone()),
+        avatar_url: user.avatar_url,
+        repo_owner: Some(user.login),
+        repo_name: cfg.github_repo,
+        repo_exists,
+        error: None,
+    })
+}
+
+#[tauri::command]
+fn github_disconnect(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    delete_github_token()?;
+    let mut cfg = state.config.write().unwrap();
+    cfg.github_owner = None;
+    save_config(&cfg)?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn github_status(state: State<'_, Arc<AppState>>) -> Result<GitHubStatus, String> {
+    let cfg = state.config.read().unwrap().clone();
+    let token_opt = load_github_token()?;
+    let Some(token) = token_opt else {
+        return Ok(GitHubStatus {
+            connected: false,
+            has_token: false,
+            username: None,
+            avatar_url: None,
+            repo_owner: cfg.github_owner,
+            repo_name: cfg.github_repo,
+            repo_exists: false,
+            error: None,
+        });
+    };
+
+    let client = build_http_client(&cfg)?;
+    match verify_token(&client, &token).await {
+        Ok(user) => {
+            let repo_exists = check_repo_exists(&client, &token, &user.login, &cfg.github_repo)
+                .await
+                .unwrap_or(false);
+            Ok(GitHubStatus {
+                connected: true,
+                has_token: true,
+                username: Some(user.login.clone()),
+                avatar_url: user.avatar_url,
+                repo_owner: Some(user.login),
+                repo_name: cfg.github_repo,
+                repo_exists,
+                error: None,
+            })
+        }
+        Err(err) => Ok(GitHubStatus {
+            connected: false,
+            has_token: true,
+            username: cfg.github_owner.clone(),
+            avatar_url: None,
+            repo_owner: cfg.github_owner,
+            repo_name: cfg.github_repo,
+            repo_exists: false,
+            error: Some(err),
+        }),
+    }
+}
+
+#[tauri::command]
+async fn github_create_repo(
+    state: State<'_, Arc<AppState>>,
+    repo_name: Option<String>,
+) -> Result<String, String> {
+    let mut cfg = state.config.read().unwrap().clone();
+    if let Some(rn) = repo_name {
+        if !rn.trim().is_empty() {
+            cfg.github_repo = rn.trim().to_string();
+        }
+    }
+    let token = load_github_token()?.ok_or_else(|| "请先连接 GitHub PAT".to_string())?;
+    let client = build_http_client(&cfg)?;
+    let full_name = create_private_repo(&client, &token, &cfg.github_repo).await?;
+    save_config(&cfg)?;
+    *state.config.write().unwrap() = cfg;
+    Ok(full_name)
+}
+
+#[tauri::command]
+async fn github_fetch_sync_overview(
+    state: State<'_, Arc<AppState>>,
+) -> Result<Vec<GameSyncSummary>, String> {
+    let cfg = state.config.read().unwrap().clone();
+    let (token, owner, repo) = require_github_creds(&cfg)?;
+    let client = build_http_client(&cfg)?;
+    let index = fetch_cloud_index(&client, &token, &owner, &repo).await?;
+    let vault = PathBuf::from(&cfg.vault_path);
+    Ok(build_sync_overview(&vault, &index))
+}
+
+#[tauri::command]
+async fn github_push_snapshot(
+    state: State<'_, Arc<AppState>>,
+    game_slug: String,
+    snapshot_id: String,
+) -> Result<CloudSnapshotRecord, String> {
+    let cfg = state.config.read().unwrap().clone();
+    let (token, owner, repo) = require_github_creds(&cfg)?;
+    push_snapshot_to_github(&cfg, &token, &owner, &repo, &game_slug, &snapshot_id).await
+}
+
+#[tauri::command]
+async fn github_pull_snapshot(
+    state: State<'_, Arc<AppState>>,
+    game_slug: String,
+    snapshot_id: String,
+    restore_immediately: Option<bool>,
+    live_game: Option<DetectedGame>,
+) -> Result<SnapshotMeta, String> {
+    let cfg = state.config.read().unwrap().clone();
+    let (token, owner, repo) = require_github_creds(&cfg)?;
+    let meta = pull_snapshot_from_github(&cfg, &token, &owner, &repo, &game_slug, &snapshot_id).await?;
+    if restore_immediately.unwrap_or(false) {
+        let cfg_clone = cfg.clone();
+        let slug_clone = game_slug.clone();
+        let id_clone = snapshot_id.clone();
+        tokio::task::spawn_blocking(move || {
+            restore_snapshot(&slug_clone, &id_clone, live_game.as_ref(), &cfg_clone, None, false)
+        })
+        .await
+        .map_err(|e| format!("恢复线程异常: {e}"))??;
+    }
+    Ok(meta)
+}
+
+#[tauri::command]
+async fn github_resolve_conflict(
+    state: State<'_, Arc<AppState>>,
+    game_slug: String,
+    live_game: Option<DetectedGame>,
+    resolution: ConflictResolution,
+) -> Result<String, String> {
+    let cfg = state.config.read().unwrap().clone();
+    let (token, owner, repo) = require_github_creds(&cfg)?;
+    resolve_game_conflict(
+        &cfg,
+        &token,
+        &owner,
+        &repo,
+        &game_slug,
+        live_game.as_ref(),
+        resolution,
+    )
+    .await
+}
+
+#[tauri::command]
+async fn github_sync_all(state: State<'_, Arc<AppState>>) -> Result<SyncAllOutcome, String> {
+    let cfg = state.config.read().unwrap().clone();
+    let (token, owner, repo) = require_github_creds(&cfg)?;
+    sync_all_with_github(&cfg, &token, &owner, &repo).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state = Arc::new(AppState::new());
@@ -303,7 +517,16 @@ pub fn run() {
             update_snapshot,
             delete_game_snapshot,
             check_game_running,
-            get_game_live_hash
+            get_game_live_hash,
+            github_connect,
+            github_disconnect,
+            github_status,
+            github_create_repo,
+            github_fetch_sync_overview,
+            github_push_snapshot,
+            github_pull_snapshot,
+            github_resolve_conflict,
+            github_sync_all
         ])
         .run(tauri::generate_context!())
         .expect("error while running GameSave Manager");
