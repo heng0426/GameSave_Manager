@@ -50,43 +50,28 @@ impl Default for AppConfig {
 
 /// Prefer a non-C: drive location so heavy AAA save backups never consume C: space.
 pub fn recommend_non_c_vault_path() -> PathBuf {
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let s = dir.to_string_lossy();
-            if !s.to_ascii_uppercase().starts_with("C:") {
-                return dir.join("Vault");
-            }
-        }
-    }
     for drive in ["D:\\", "E:\\", "F:\\"] {
         let p = Path::new(drive);
         if p.exists() {
             return p.join("GameSaveVault");
         }
     }
-    std::env::current_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
+    dirs::document_dir()
+        .or_else(|| dirs::home_dir().map(|h| h.join("Documents")))
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("HengSwDoc")
+        .join("GameSave_Manager")
         .join("Vault")
 }
 
-/// Tiny pointer file stored next to the executable (or fallback config dir)
-/// so the actual Vault can live anywhere on D:/E: while staying portable.
+/// Vault pointer file stored under `<Documents>\HengSwDoc\GameSave_Manager\gsm.vault.json`
+/// so running the executable leaves no sidecar files beside it.
 fn pointer_file_path() -> PathBuf {
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let candidate = dir.join("gsm.vault.json");
-            // Writable check when running from dev target or portable folder
-            if candidate.exists() || fs::OpenOptions::new().create(true).append(true).open(&candidate).is_ok() {
-                if candidate.metadata().map(|m| m.len() == 0).unwrap_or(false) {
-                    let _ = fs::remove_file(&candidate);
-                }
-                return candidate;
-            }
-        }
-    }
-    dirs::config_dir()
+    dirs::document_dir()
+        .or_else(|| dirs::home_dir().map(|h| h.join("Documents")))
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("GameSaveManager")
+        .join("HengSwDoc")
+        .join("GameSave_Manager")
         .join("gsm.vault.json")
 }
 
