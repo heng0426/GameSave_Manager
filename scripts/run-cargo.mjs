@@ -3,7 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const targetDir = path.join(rootDir, "src-tauri", "target");
 
 const [, , mode, ...args] = process.argv;
 if (!mode) {
@@ -13,7 +12,6 @@ if (!mode) {
 
 const env = {
   ...process.env,
-  CARGO_TARGET_DIR: targetDir,
 };
 
 const isWin = process.platform === "win32";

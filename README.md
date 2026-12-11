@@ -12,8 +12,8 @@
 
 ## 开发环境约定
 
-- **Rust**：通过根目录 `rust-toolchain.toml` 选用 `D:\Develop\Rust` 中的 `stable` 工具链（`CARGO_HOME` / `RUSTUP_HOME` 均位于 `D:\Develop\Rust`）；构建脚本通过 [scripts/run-cargo.mjs](scripts/run-cargo.mjs) 自动将 `CARGO_TARGET_DIR` 隔离至本项目 `src-tauri/target`，不影响全局环境变量。
-- **Node.js / npm**：通过根目录 `.npmrc` 指定 `cache=D:\Develop\npm-cache`，依赖位于工作区 `node_modules/`。
+- **Rust**：通过根目录 `rust-toolchain.toml` 选用 `D:\Develop\Rust` 中的 `stable` 工具链（`CARGO_HOME` / `RUSTUP_HOME` 均位于 `D:\Develop\Rust`）；通过根目录 [.cargo/config.toml](.cargo/config.toml) 将 `target-dir` 隔离至 `D:/Develop/Build/cargo-target/GameSave_Manager`，不设全局 `CARGO_TARGET_DIR`，也不污染仓库目录。
+- **Node.js / npm**：通过根目录 [.npmrc](.npmrc) 指定 `cache=D:/Develop/npm/cache`，依赖位于工作区 `node_modules/`。
 - **当前版本**：`V1.0.1`。
 
 ## 本地运行、测试与打包
@@ -25,16 +25,16 @@ npm.cmd install
 # 前端 TypeScript 校验与生产构建
 npm.cmd run build
 
-# Rust 后端编译与全量单元测试（12 项，输出隔离至 src-tauri/target）
+# Rust 后端编译与全量单元测试（12 项，输出隔离至 D:\Develop\Build\cargo-target\GameSave_Manager）
 npm.cmd run test:rust
 
 # 启动桌面端开发模式
 npm.cmd run tauri dev
 
-# 构建精简独立便携版 Release EXE（输出至 src-tauri/target/release/gamesave-manager.exe）
+# 构建精简独立便携版 Release EXE（输出至 D:\Develop\Build\cargo-target\GameSave_Manager\release\gamesave-manager.exe）
 npm.cmd run tauri -- build --no-bundle
 
-# 构建完整 Windows NSIS 安装包
+# 构建完整 Windows NSIS 安装包（输出至 D:\Develop\Build\cargo-target\GameSave_Manager\release\bundle\nsis\）
 npm.cmd run tauri -- build
 ```
 
