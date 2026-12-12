@@ -1,4 +1,6 @@
 import { Archive, Cloud, LayoutGrid, Loader2, RefreshCw, Settings } from "lucide-react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { type NavTab, useAppStore } from "../store/useAppStore";
 
 export function Sidebar() {
@@ -15,85 +17,91 @@ export function Sidebar() {
     (s) => s.state !== "synced" && s.state !== "conflict"
   ).length;
 
-  const navItems: { id: NavTab; label: string; icon: typeof LayoutGrid; badge?: number; alert?: boolean }[] = [
-    { id: "library", label: "游戏库", icon: LayoutGrid, badge: games.length || undefined },
-    {
-      id: "sync",
-      label: "云端同步",
-      icon: Cloud,
-      badge: conflictCount > 0 ? conflictCount : pendingCount > 0 ? pendingCount : undefined,
-      alert: conflictCount > 0,
-    },
-    { id: "settings", label: "设置", icon: Settings },
-  ];
+  const renderNavLabel = (label: string, badge?: number, alert?: boolean) => (
+    <span className="flex w-full items-center justify-between gap-2">
+      <span>{label}</span>
+      {badge !== undefined && (
+        <span
+          className={`tabular flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
+            alert
+              ? "bg-[var(--danger)] text-white"
+              : "bg-black/[0.08] text-current dark:bg-white/[0.12]"
+          }`}
+        >
+          {badge}
+        </span>
+      )}
+    </span>
+  );
 
   const isBatchBackingUp = busyAction === "batch_backup";
   const isSyncingAll = busyAction === "sync_all";
 
   return (
     <aside className="glass-sidebar flex w-[212px] shrink-0 flex-col justify-between p-3">
-      <nav className="flex flex-col gap-1">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`group flex h-10 items-center justify-between rounded-xl px-3 text-[14px] font-medium transition-all ${
-                active
-                  ? "bg-[var(--accent)] text-white shadow-sm"
-                  : "text-[var(--text-primary)] hover:bg-[var(--glass-hover)]"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Icon className="h-[18px] w-[18px]" />
-                <span>{item.label}</span>
-              </span>
-              {item.badge !== undefined && (
-                <span
-                  className={`tabular flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
-                    item.alert
-                      ? "bg-[var(--danger)] text-white"
-                      : active
-                      ? "bg-white/25 text-white"
-                      : "bg-[var(--glass-input)] text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav aria-label="主导航">
+        <GlassTabs<NavTab>
+          aria-label="主导航"
+          orientation="vertical"
+          size="lg"
+          value={activeTab}
+          onValueChange={setActiveTab}
+          highlightClassName="bg-white dark:bg-[#232A38]"
+          className="w-full [&_[role=radio]]:justify-start [&_[role=radio]>span:last-child]:flex-1"
+          options={[
+            {
+              value: "library",
+              icon: <LayoutGrid />,
+              label: renderNavLabel("游戏库", games.length || undefined),
+            },
+            {
+              value: "sync",
+              icon: <Cloud />,
+              label: renderNavLabel(
+                "云端同步",
+                conflictCount > 0 ? conflictCount : pendingCount > 0 ? pendingCount : undefined,
+                conflictCount > 0
+              ),
+            },
+            {
+              value: "settings",
+              icon: <Settings />,
+              label: renderNavLabel("设置"),
+            },
+          ]}
+        />
       </nav>
 
-      <div className="flex flex-col gap-2 pt-3 border-t border-[var(--glass-border)]">
-        <button
+      <div className="flex flex-col gap-2 border-t border-[var(--glass-border)] pt-3">
+        <GlassButton
+          size="md"
+          material="tinted"
           onClick={() => void batchBackupAll()}
           disabled={busyAction !== null}
-          className="ios-btn-primary flex h-9 items-center justify-center gap-2 rounded-xl text-[13px] font-medium disabled:opacity-50"
+          icon={isBatchBackingUp ? <Loader2 className="animate-spin" /> : <Archive />}
+          iconPosition="start"
+          className="w-full bg-[#007AFF] text-white dark:bg-[#0A84FF]"
         >
-          {isBatchBackingUp ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Archive className="h-4 w-4" />
-          )}
-          <span>全量备份</span>
-        </button>
+          {isBatchBackingUp ? "备份中..." : "全量备份"}
+        </GlassButton>
 
-        <button
+        <GlassButton
+          size="md"
+          material="clear"
           onClick={() => void syncAll()}
           disabled={busyAction !== null}
-          className="ios-btn-glass flex h-9 items-center justify-center gap-2 rounded-xl text-[13px] font-medium disabled:opacity-50"
+          icon={
+            isSyncingAll ? (
+              <Loader2 className="animate-spin text-[#007AFF] dark:text-[#0A84FF]" />
+            ) : (
+              <RefreshCw />
+            )
+          }
+          iconPosition="start"
+          className="w-full"
         >
-          {isSyncingAll ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-          <span>云端同步</span>
-        </button>
+          {isSyncingAll ? "同步中..." : "云端同步"}
+        </GlassButton>
       </div>
     </aside>
   );

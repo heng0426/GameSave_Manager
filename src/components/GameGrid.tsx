@@ -1,15 +1,17 @@
 import { Archive, Loader2, Plus, RefreshCw } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { fallbackGradientForSlug, formatBytes, toAssetUrl } from "../lib/api";
 import { useAppStore } from "../store/useAppStore";
 import type { DetectedGame } from "../types";
 
 const SOURCE_FILTERS = [
-  { id: "all", label: "全部" },
-  { id: "steam", label: "Steam" },
-  { id: "standalone", label: "独立" },
-  { id: "custom", label: "自定义" },
-];
+  { value: "all", label: "全部" },
+  { value: "steam", label: "Steam" },
+  { value: "standalone", label: "独立" },
+  { value: "custom", label: "自定义" },
+] as const;
 
 export function GameGrid() {
   const games = useAppStore((s) => s.games);
@@ -25,6 +27,7 @@ export function GameGrid() {
   const scanning = useAppStore((s) => s.scanning);
   const backupGame = useAppStore((s) => s.backupGame);
   const busyAction = useAppStore((s) => s.busyAction);
+  const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -62,39 +65,38 @@ export function GameGrid() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex shrink-0 items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-1.5 rounded-full bg-[var(--glass-input)] p-1">
-          {SOURCE_FILTERS.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setSourceFilter(f.id)}
-              className={`rounded-full px-3.5 py-1 text-[13px] font-medium transition-all ${
-                sourceFilter === f.id
-                  ? "bg-[var(--glass-elevated)] text-[var(--text-primary)] shadow-sm"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <GlassTabs
+          aria-label="游戏来源筛选"
+          size="sm"
+          value={sourceFilter}
+          onValueChange={setSourceFilter}
+          highlightClassName="bg-white dark:bg-[#232A38]"
+          options={SOURCE_FILTERS}
+        />
 
         <div className="flex items-center gap-2">
-          <button
+          <GlassButton
+            size="sm"
+            material="clear"
             onClick={() => setShowAddCustomModal(true)}
-            className="ios-btn-glass flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium"
+            icon={<Plus />}
+            iconPosition="start"
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span>添加</span>
-          </button>
-          <button
+            添加
+          </GlassButton>
+          <GlassButton
+            size="sm"
+            material="clear"
             onClick={() => void rescan()}
             disabled={scanning}
-            className="ios-btn-glass flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-50"
+            icon={
+              <RefreshCw
+                className={scanning ? "animate-spin text-[#007AFF] dark:text-[#0A84FF]" : undefined}
+              />
+            }
             aria-label="重新扫描"
             title="重新扫描"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
-          </button>
+          />
         </div>
       </div>
 
@@ -113,13 +115,16 @@ export function GameGrid() {
             <p className="text-[15px] text-[var(--text-secondary)]">
               {games.length === 0 ? "暂未发现本地游戏存档" : "无匹配游戏"}
             </p>
-            <button
+            <GlassButton
+              size="md"
+              material="tinted"
               onClick={() => setShowAddCustomModal(true)}
-              className="ios-btn-primary flex h-9 items-center gap-1.5 rounded-full px-5 text-[13px] font-medium"
+              icon={<Plus />}
+              iconPosition="start"
+              className="bg-[#007AFF] text-white dark:bg-[#0A84FF]"
             >
-              <Plus className="h-4 w-4" />
-              <span>手动添加游戏</span>
-            </button>
+              手动添加游戏
+            </GlassButton>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
@@ -133,6 +138,10 @@ export function GameGrid() {
                 <div
                   key={game.id}
                   onClick={() => selectGame(game.slug)}
+                  onMouseEnter={() => setHoveredSlug(game.slug)}
+                  onMouseLeave={() =>
+                    setHoveredSlug((cur) => (cur === game.slug ? null : cur))
+                  }
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
@@ -169,22 +178,23 @@ export function GameGrid() {
                   />
 
                   {/* Hover quick one-click backup button */}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void backupGame(game);
-                    }}
-                    disabled={busyAction !== null}
-                    title="一键备份"
-                    aria-label={`一键备份 ${game.name}`}
-                    className="absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-md transition-all hover:bg-[var(--accent)] group-hover:opacity-100 disabled:opacity-50"
-                  >
-                    {isBackingUp ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Archive className="h-4 w-4" />
-                    )}
-                  </button>
+                  {(hoveredSlug === game.slug || isBackingUp) && (
+                    <div
+                      data-theme="dark"
+                      className="absolute left-3 top-3"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <GlassButton
+                        size="sm"
+                        material="clear"
+                        onClick={() => void backupGame(game)}
+                        disabled={busyAction !== null}
+                        title="一键备份"
+                        aria-label={`一键备份 ${game.name}`}
+                        icon={isBackingUp ? <Loader2 className="animate-spin" /> : <Archive />}
+                      />
+                    </div>
+                  )}
 
                   {/* Bottom gradient scrim + title + compact size */}
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3.5 pb-3.5 pt-12">

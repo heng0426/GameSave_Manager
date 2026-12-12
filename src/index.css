@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root,
 :root[data-theme="light"] {
@@ -9,9 +10,9 @@
     rgba(238, 244, 253, 0.94) 52%,
     rgba(245, 242, 252, 0.95) 100%
   );
-  --glass-sidebar: rgba(255, 255, 255, 0.68);
-  --glass-card: rgba(255, 255, 255, 0.88);
-  --glass-elevated: rgba(255, 255, 255, 0.96);
+  --glass-sidebar: rgba(255, 255, 255, 0.62);
+  --glass-card: rgba(255, 255, 255, 0.78);
+  --glass-elevated: rgba(255, 255, 255, 0.88);
   --glass-input: rgba(15, 23, 42, 0.055);
   --glass-hover: rgba(15, 23, 42, 0.055);
   --glass-border: rgba(15, 23, 42, 0.08);
@@ -56,6 +57,7 @@
   }
 }
 
+:root.dark,
 :root[data-theme="dark"] {
   color-scheme: dark;
   --glass-bg: linear-gradient(
@@ -63,9 +65,9 @@
     rgba(18, 19, 25, 0.88) 0%,
     rgba(22, 24, 32, 0.86) 100%
   );
-  --glass-sidebar: rgba(24, 26, 34, 0.72);
-  --glass-card: rgba(34, 36, 46, 0.74);
-  --glass-elevated: rgba(40, 42, 54, 0.94);
+  --glass-sidebar: rgba(20, 24, 34, 0.66);
+  --glass-card: rgba(22, 27, 36, 0.76);
+  --glass-elevated: rgba(28, 33, 45, 0.9);
   --glass-input: rgba(255, 255, 255, 0.09);
   --glass-hover: rgba(255, 255, 255, 0.08);
   --glass-border: rgba(255, 255, 255, 0.1);
@@ -97,9 +99,20 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-.glass-surface {
-  background: var(--glass-bg);
-  backdrop-filter: blur(32px) saturate(185%);
+.app-ambient-bg {
+  background-color: #eef2f7;
+  background-image:
+    radial-gradient(60% 45% at 12% 0%, rgba(0, 122, 255, 0.12) 0%, transparent 70%),
+    radial-gradient(50% 42% at 88% 6%, rgba(94, 92, 230, 0.1) 0%, transparent 72%),
+    radial-gradient(55% 45% at 50% 100%, rgba(52, 199, 89, 0.07) 0%, transparent 72%);
+}
+
+.dark .app-ambient-bg {
+  background-color: #0b0e14;
+  background-image:
+    radial-gradient(60% 45% at 12% 0%, rgba(10, 132, 255, 0.2) 0%, transparent 70%),
+    radial-gradient(50% 42% at 88% 6%, rgba(94, 92, 230, 0.15) 0%, transparent 72%),
+    radial-gradient(55% 45% at 50% 100%, rgba(48, 209, 88, 0.09) 0%, transparent 72%);
 }
 
 .glass-sidebar {
@@ -120,51 +133,6 @@ body,
   backdrop-filter: blur(36px) saturate(190%);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-elevated-shadow);
-}
-
-.ios-input {
-  background: var(--glass-input);
-  border: 1px solid transparent;
-  color: var(--text-primary);
-  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
-}
-
-.ios-input:focus {
-  outline: none;
-  background: var(--glass-elevated);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-glow);
-}
-
-.ios-btn-primary {
-  background: var(--accent);
-  color: #ffffff;
-  box-shadow: 0 4px 12px var(--accent-glow);
-  transition: transform 0.14s ease, background 0.16s ease, opacity 0.16s ease;
-}
-
-.ios-btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.ios-btn-primary:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.ios-btn-glass {
-  background: var(--glass-card);
-  border: 1px solid var(--glass-border);
-  color: var(--text-primary);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px rgba(15, 23, 42, 0.05);
-  transition: transform 0.14s ease, background 0.16s ease;
-}
-
-.ios-btn-glass:hover:not(:disabled) {
-  background: var(--glass-elevated);
-}
-
-.ios-btn-glass:active:not(:disabled) {
-  transform: scale(0.97);
 }
 
 ::-webkit-scrollbar {

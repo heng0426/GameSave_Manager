@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Archive,
   Check,
-  ChevronDown,
   CloudDownload,
   CloudUpload,
   ExternalLink,
@@ -17,6 +16,19 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import {
+  GlassAccordion,
+  GlassAccordionContent,
+  GlassAccordionItem,
+  GlassAccordionTrigger,
+} from "@/components/liquid-glass/glass-accordion";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from "@/components/liquid-glass/glass-button-group";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
 import {
   api,
   fallbackGradientForSlug,
@@ -50,7 +62,6 @@ export function GameDetailDrawer() {
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [editingSnapId, setEditingSnapId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState("");
-  const [showPaths, setShowPaths] = useState(true);
 
   const openSaveFolder = async (targetPath: string) => {
     try {
@@ -139,13 +150,15 @@ export function GameDetailDrawer() {
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/15" />
 
-              <button
-                onClick={() => selectGame(null)}
-                className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md hover:bg-black/60"
-                aria-label="关闭详情"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="absolute right-3 top-3" data-theme="dark">
+                <GlassButton
+                  size="sm"
+                  material="clear"
+                  onClick={() => selectGame(null)}
+                  icon={<X />}
+                  aria-label="关闭详情"
+                />
+              </div>
 
               <div className="absolute inset-x-4 bottom-3.5">
                 <h2 className="line-clamp-1 text-[19px] font-semibold text-white">{game.name}</h2>
@@ -159,65 +172,73 @@ export function GameDetailDrawer() {
 
             {/* Conflict Banner if diverged */}
             {syncInfo?.state === "conflict" && (
-              <button
-                onClick={() => setConflictTarget(syncInfo)}
-                className="mx-4 mt-3 flex items-center justify-between rounded-xl bg-[var(--danger)]/14 px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--danger)]"
-              >
+              <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[var(--danger)]/12 px-3.5 py-2 text-[13px] font-medium text-[var(--danger)]">
                 <span className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4" />
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>检测到多机存档冲突</span>
                 </span>
-                <span className="text-[12px] underline">处理</span>
-              </button>
+                <GlassButton
+                  size="sm"
+                  material="tinted"
+                  onClick={() => setConflictTarget(syncInfo)}
+                  className="bg-[#E53935] text-white dark:bg-[#FF453A]"
+                >
+                  处理
+                </GlassButton>
+              </div>
             )}
 
             {/* Primary Actions */}
             <div className="shrink-0 px-4 pt-4">
               <div className="flex items-center gap-2">
-                <button
+                <GlassButton
+                  size="md"
+                  material="tinted"
                   onClick={() => void handleBackup()}
                   disabled={busyAction !== null}
-                  className="ios-btn-primary flex h-10 flex-1 items-center justify-center gap-2 rounded-xl text-[14px] font-medium disabled:opacity-50"
+                  icon={isBackingUp ? <Loader2 className="animate-spin" /> : <Archive />}
+                  iconPosition="start"
+                  className="flex-1 bg-[#007AFF] text-white dark:bg-[#0A84FF]"
                 >
-                  {isBackingUp ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Archive className="h-4 w-4" />
-                  )}
-                  <span>一键备份</span>
-                </button>
+                  {isBackingUp ? "备份中..." : "一键备份"}
+                </GlassButton>
 
-                <button
+                <GlassButton
+                  size="md"
+                  material="clear"
                   onClick={() => latestLocal && void restoreSnapshot(game.slug, latestLocal.id)}
                   disabled={!latestLocal || busyAction !== null}
-                  className="ios-btn-glass flex h-10 flex-1 items-center justify-center gap-2 rounded-xl text-[14px] font-medium disabled:opacity-40"
+                  icon={<RotateCcw />}
+                  iconPosition="start"
+                  className="flex-1"
                 >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>一键恢复</span>
-                </button>
+                  一键恢复
+                </GlassButton>
 
-                <button
+                <GlassButton
+                  size="md"
+                  material={showNoteInput ? "tinted" : "clear"}
                   onClick={() => setShowNoteInput((v) => !v)}
+                  icon={<Pencil />}
                   title="备份备注"
-                  className={`ios-btn-glass flex h-10 w-10 items-center justify-center rounded-xl ${
-                    showNoteInput ? "text-[var(--accent)]" : ""
-                  }`}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
+                  aria-label="备份备注"
+                  className={showNoteInput ? "bg-[#007AFF] text-white dark:bg-[#0A84FF]" : undefined}
+                />
               </div>
 
               {showNoteInput && (
                 <div className="mt-2.5 flex items-center gap-2">
-                  <input
-                    type="text"
+                  <GlassInput
+                    size="sm"
                     value={backupNote}
-                    onChange={(e) => setBackupNote(e.target.value)}
+                    onValueChange={setBackupNote}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void handleBackup();
                     }}
                     placeholder="备注节点（如：打女武神前）"
-                    className="ios-input h-9 flex-1 rounded-xl px-3 text-[13px]"
+                    clearLabel="清空备注"
+                    aria-label="备份备注"
+                    className="w-full"
                   />
                 </div>
               )}
@@ -230,12 +251,16 @@ export function GameDetailDrawer() {
                   时光机快照 ({localSnaps.length})
                 </span>
                 {game.custom && (
-                  <button
+                  <GlassButton
+                    size="sm"
+                    material="clear"
                     onClick={() => void removeCustomGame(game.id)}
-                    className="text-[12px] text-[var(--danger)] hover:underline"
+                    icon={<Trash2 />}
+                    iconPosition="start"
+                    className="text-rose-600 dark:text-rose-400"
                   >
-                    移除自定义游戏
-                  </button>
+                    移除自定义
+                  </GlassButton>
                 )}
               </div>
 
@@ -244,7 +269,7 @@ export function GameDetailDrawer() {
                   暂无备份快照
                 </div>
               ) : (
-                <div className="glass-card divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl">
+                <div className="glass-card divide-y divide-[var(--glass-border)] rounded-2xl">
                   {localSnaps.map((snap) => {
                     const isRestoring = busyAction === `restore:${snap.id}`;
                     const isPushing = busyAction === `push:${snap.id}`;
@@ -282,11 +307,11 @@ export function GameDetailDrawer() {
                             </div>
 
                             {isEditing ? (
-                              <div className="mt-2 flex items-center gap-1.5">
-                                <input
-                                  type="text"
+                              <div className="mt-2 flex items-center gap-2">
+                                <GlassInput
+                                  size="sm"
                                   value={editingNoteText}
-                                  onChange={(e) => setEditingNoteText(e.target.value)}
+                                  onValueChange={setEditingNoteText}
                                   onKeyDown={(e) => {
                                     if (e.key === "Enter") {
                                       void updateSnapshotMeta(game.slug, snap.id, editingNoteText);
@@ -294,17 +319,21 @@ export function GameDetailDrawer() {
                                     }
                                   }}
                                   autoFocus
-                                  className="ios-input h-7 flex-1 rounded-lg px-2 text-[12px]"
+                                  clearLabel="清空备注"
+                                  aria-label="编辑快照备注"
+                                  className="min-w-0 flex-1"
                                 />
-                                <button
+                                <GlassButton
+                                  size="sm"
+                                  material="tinted"
                                   onClick={() => {
                                     void updateSnapshotMeta(game.slug, snap.id, editingNoteText);
                                     setEditingSnapId(null);
                                   }}
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-white"
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                </button>
+                                  icon={<Check />}
+                                  aria-label="保存备注"
+                                  className="bg-[#007AFF] text-white dark:bg-[#0A84FF]"
+                                />
                               </div>
                             ) : (
                               snap.note && (
@@ -321,68 +350,70 @@ export function GameDetailDrawer() {
                             )}
                           </div>
 
-                          {/* Row compact icon controls */}
-                          <div className="flex shrink-0 items-center gap-1">
-                            <button
+                          {/* Row compact glass button group */}
+                          <GlassButtonGroup
+                            aria-label="快照快捷操作"
+                            size="sm"
+                            material="clear"
+                            className="shrink-0"
+                          >
+                            <GlassButtonGroupItem
                               onClick={() =>
                                 void updateSnapshotMeta(game.slug, snap.id, undefined, !snap.starred)
                               }
                               title={snap.starred ? "取消星标保护" : "星标保护（不自动清理）"}
-                              className={`flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[var(--glass-hover)] ${
-                                snap.starred ? "text-[var(--warning)]" : "text-[var(--text-secondary)]"
-                              }`}
+                              aria-label={snap.starred ? "取消星标保护" : "星标保护"}
+                              className={`px-2 ${snap.starred ? "text-amber-500 dark:text-amber-400" : ""}`}
                             >
-                              <Star className={`h-3.5 w-3.5 ${snap.starred ? "fill-current" : ""}`} />
-                            </button>
+                              <Star className={snap.starred ? "fill-current" : undefined} />
+                            </GlassButtonGroupItem>
 
-                            <button
+                            <GlassButtonGroupItem
                               onClick={() => {
                                 setEditingSnapId(snap.id);
                                 setEditingNoteText(snap.note ?? "");
                               }}
                               title="编辑备注"
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--glass-hover)]"
+                              aria-label="编辑备注"
+                              className="px-2"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
+                              <Pencil />
+                            </GlassButtonGroupItem>
 
                             {canCloud && !isInCloud && (
-                              <button
+                              <GlassButtonGroupItem
                                 onClick={() => void pushSnapshot(game.slug, snap.id)}
                                 disabled={busyAction !== null}
                                 title="上传到 GitHub"
-                                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--accent)] hover:bg-[var(--glass-hover)] disabled:opacity-40"
+                                aria-label="上传到 GitHub"
+                                className="px-2 text-[#007AFF] dark:text-[#0A84FF]"
                               >
-                                {isPushing ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <CloudUpload className="h-3.5 w-3.5" />
-                                )}
-                              </button>
+                                {isPushing ? <Loader2 className="animate-spin" /> : <CloudUpload />}
+                              </GlassButtonGroupItem>
                             )}
 
-                            <button
+                            <GlassButtonGroupItem
                               onClick={() => void restoreSnapshot(game.slug, snap.id)}
                               disabled={busyAction !== null}
                               title="恢复此快照"
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-primary)] hover:bg-[var(--glass-hover)] disabled:opacity-40"
+                              aria-label="恢复此快照"
+                              className="px-2"
                             >
-                              {isRestoring ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <RotateCcw className="h-3.5 w-3.5" />
-                              )}
-                            </button>
+                              {isRestoring ? <Loader2 className="animate-spin" /> : <RotateCcw />}
+                            </GlassButtonGroupItem>
 
-                            <button
+                            <GlassButtonGroupSeparator />
+
+                            <GlassButtonGroupItem
                               onClick={() => void deleteSnapshot(game.slug, snap.id)}
                               disabled={busyAction !== null}
                               title="删除快照"
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--danger)]/15 hover:text-[var(--danger)] disabled:opacity-40"
+                              aria-label="删除快照"
+                              className="px-2 text-rose-600/85 hover:text-rose-600 dark:text-rose-400/85 dark:hover:text-rose-300"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                              <Trash2 />
+                            </GlassButtonGroupItem>
+                          </GlassButtonGroup>
                         </div>
                       </div>
                     );
@@ -406,66 +437,68 @@ export function GameDetailDrawer() {
                           </div>
                         </div>
 
-                        <button
+                        <GlassButton
+                          size="sm"
+                          material="clear"
                           onClick={() => void pullSnapshot(game.slug, rec.meta.id, true)}
                           disabled={busyAction !== null}
-                          className="ios-btn-glass flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-[var(--accent)] disabled:opacity-40"
+                          icon={
+                            isPulling ? (
+                              <Loader2 className="animate-spin text-[#007AFF] dark:text-[#0A84FF]" />
+                            ) : (
+                              <CloudDownload className="text-[#007AFF] dark:text-[#0A84FF]" />
+                            )
+                          }
+                          iconPosition="start"
                         >
-                          {isPulling ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CloudDownload className="h-3.5 w-3.5" />
-                          )}
-                          <span>拉取恢复</span>
-                        </button>
+                          {isPulling ? "拉取中" : "拉取恢复"}
+                        </GlassButton>
                       </div>
                     );
                   })}
                 </div>
               )}
 
-              {/* Clickable save paths section */}
+              {/* Clickable save paths accordion */}
               <div className="mt-4">
-                <button
-                  onClick={() => setShowPaths((v) => !v)}
-                  className="flex w-full items-center justify-between px-1 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <FolderOpen className="h-3.5 w-3.5" />
-                    <span>
-                      存档位置 ({saveFolders.length} 文件夹
-                      {game.registry_keys.length > 0 ? ` · ${game.registry_keys.length} 注册表` : ""})
-                    </span>
-                  </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${showPaths ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {showPaths && (
-                  <div className="glass-card mt-2 divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl text-[12px]">
-                    {saveFolders.map((folderPath) => (
-                      <button
-                        key={folderPath}
-                        onClick={() => void openSaveFolder(folderPath)}
-                        className="group flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--glass-hover)]"
-                        title={`点击打开文件夹：${folderPath}`}
-                      >
-                        <span className="truncate text-[var(--text-primary)] group-hover:text-[var(--accent)]">
-                          {folderPath}
+                <GlassAccordion variant="tiles" defaultValue={["paths"]}>
+                  <GlassAccordionItem value="paths">
+                    <GlassAccordionTrigger className="items-center text-[13px]! font-medium hover:no-underline">
+                      <span className="flex items-center gap-1.5">
+                        <FolderOpen className="h-3.5 w-3.5 opacity-70" />
+                        <span>
+                          存档位置 ({saveFolders.length} 文件夹
+                          {game.registry_keys.length > 0 ? ` · ${game.registry_keys.length} 注册表` : ""})
                         </span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--accent)]" />
-                      </button>
-                    ))}
-                    {game.registry_keys.map((rk) => (
-                      <div
-                        key={rk.key_path}
-                        className="truncate px-3 py-2 text-[11px] text-[var(--text-secondary)]"
-                      >
-                        REG: {rk.key_path}
+                      </span>
+                    </GlassAccordionTrigger>
+                    <GlassAccordionContent className="text-[12px]!">
+                      <div className="divide-y divide-[var(--glass-border)] pt-1">
+                        {saveFolders.map((folderPath) => (
+                          <button
+                            key={folderPath}
+                            onClick={() => void openSaveFolder(folderPath)}
+                            className="group flex w-full items-center justify-between gap-2 py-2 text-left transition-colors hover:text-[var(--accent)]"
+                            title={`点击打开文件夹：${folderPath}`}
+                          >
+                            <span className="truncate text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+                              {folderPath}
+                            </span>
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--accent)]" />
+                          </button>
+                        ))}
+                        {game.registry_keys.map((rk) => (
+                          <div
+                            key={rk.key_path}
+                            className="truncate py-2 text-[11px] text-[var(--text-secondary)]"
+                          >
+                            REG: {rk.key_path}
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                )}
+                    </GlassAccordionContent>
+                  </GlassAccordionItem>
+                </GlassAccordion>
               </div>
             </div>
           </motion.aside>

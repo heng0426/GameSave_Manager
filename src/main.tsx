@@ -1,7 +1,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { setGlassTempo } from "@/components/liquid-glass/engine";
 import App from "./App";
 import "./index.css";
+
+setGlassTempo("quick");
 
 // Disable default WebView2 browser context menu everywhere except editable text controls
 // or elements explicitly opting in via data-allow-contextmenu="true".

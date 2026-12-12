@@ -1,7 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
-import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 import { useEffect } from "react";
+import { GlassToaster } from "@/components/liquid-glass/glass-toast";
 import { AddCustomGameModal } from "./components/AddCustomGameModal";
 import { ConflictModal } from "./components/ConflictModal";
 import { GameDetailDrawer } from "./components/GameDetailDrawer";
@@ -20,7 +19,6 @@ export default function App() {
   const showToast = useAppStore((s) => s.showToast);
   const activeTab = useAppStore((s) => s.activeTab);
   const theme = useAppStore((s) => s.config?.theme ?? "system");
-  const toast = useAppStore((s) => s.toast);
 
   useEffect(() => {
     void bootstrap();
@@ -58,15 +56,27 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+
+    const applyTheme = () => {
+      const isDark = theme === "dark" || (theme === "system" && media.matches);
+      root.classList.toggle("dark", isDark);
+      if (theme === "system") {
+        root.removeAttribute("data-theme");
+      } else {
+        root.setAttribute("data-theme", theme);
+      }
+    };
+
+    applyTheme();
     if (theme === "system") {
-      root.removeAttribute("data-theme");
-    } else {
-      root.setAttribute("data-theme", theme);
+      media.addEventListener("change", applyTheme);
+      return () => media.removeEventListener("change", applyTheme);
     }
   }, [theme]);
 
   return (
-    <div className="glass-surface relative flex h-screen w-screen flex-col overflow-hidden rounded-xl border border-[var(--glass-border)]">
+    <div className="app-ambient-bg relative flex h-screen w-screen flex-col overflow-hidden rounded-xl border border-[var(--glass-border)]">
       <TitleBar />
 
       <div className="flex flex-1 overflow-hidden">
@@ -84,30 +94,13 @@ export default function App() {
       <AddCustomGameModal />
       <VaultOnboardingModal />
 
-      {/* Floating iOS Toast Capsule */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            key={toast.id}
-            initial={{ y: 24, opacity: 0, scale: 0.96 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 16, opacity: 0, scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className="glass-elevated fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium"
-          >
-            {toast.kind === "success" && (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
-            )}
-            {toast.kind === "error" && (
-              <AlertCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
-            )}
-            {toast.kind === "info" && (
-              <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-            )}
-            <span>{toast.message}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <GlassToaster
+        side="bottom"
+        align="end"
+        title="通知"
+        aria-label="通知提示"
+        labels={{ less: "收起", clear: "清空" }}
+      />
     </div>
   );
 }

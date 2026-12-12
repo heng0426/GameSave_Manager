@@ -1,6 +1,12 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Gamepad2, Minus, Search, Square, X } from "lucide-react";
+import { Copy, Gamepad2, Minus, Search, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from "@/components/liquid-glass/glass-button-group";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { api } from "../lib/api";
 import { useAppStore } from "../store/useAppStore";
 
@@ -10,6 +16,7 @@ export function TitleBar() {
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
   const minimizeToTray = useAppStore((s) => s.config?.minimize_to_tray ?? false);
   const [version, setVersion] = useState("1.0.1");
+  const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
     api
@@ -23,6 +30,22 @@ export function TitleBar() {
       ? getCurrentWindow()
       : null;
 
+  useEffect(() => {
+    if (!win) return;
+    void win.isMaximized().then(setMaximized).catch(() => {});
+    let unlisten: (() => void) | undefined;
+    void win
+      .onResized(() => {
+        void win.isMaximized().then(setMaximized).catch(() => {});
+      })
+      .then((fn) => {
+        unlisten = fn;
+      });
+    return () => {
+      unlisten?.();
+    };
+  }, [win]);
+
   const handleClose = () => {
     if (!win) return;
     if (minimizeToTray) {
@@ -33,66 +56,62 @@ export function TitleBar() {
   };
 
   return (
-    <header
-      data-tauri-drag-region
-      className="flex h-12 shrink-0 items-center justify-between px-4 border-b border-[var(--glass-border)]"
-    >
-      <div className="flex items-center gap-2.5 pointer-events-none">
-        <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent)] text-white shadow-sm">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--glass-border)] px-4">
+      <div
+        data-tauri-drag-region
+        className="flex h-full flex-1 items-center gap-2.5"
+      >
+        <div className="pointer-events-none flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent)] text-white shadow-sm">
           <Gamepad2 className="h-3.5 w-3.5" />
         </div>
-        <span className="text-[13px] font-semibold tracking-tight">GameSave</span>
-        <span className="tabular rounded-full bg-[var(--glass-input)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+        <span className="pointer-events-none text-[13px] font-semibold tracking-tight">GameSave</span>
+        <span className="tabular pointer-events-none rounded-full bg-[var(--glass-input)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
           V{version}
         </span>
       </div>
 
-      {activeTab === "library" ? (
-        <div className="relative w-72 max-w-[40vw]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-secondary)]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜索游戏"
-            className="ios-input h-8 w-full rounded-full pl-8 pr-7 text-[13px]"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              aria-label="清除搜索"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      ) : (
-        <div data-tauri-drag-region className="flex-1" />
+      {activeTab === "library" && (
+        <GlassInput
+          size="sm"
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+          start={<Search />}
+          placeholder="搜索游戏"
+          clearLabel="清除搜索"
+          aria-label="搜索游戏"
+          className="w-72 max-w-[40vw]"
+        />
       )}
 
-      <div className="flex items-center gap-1">
-        <button
-          onClick={() => win?.minimize()}
-          className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
-          aria-label="最小化"
-        >
-          <Minus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          onClick={() => win?.toggleMaximize()}
-          className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[var(--glass-hover)] transition-colors"
-          aria-label="最大化"
-        >
-          <Square className="h-3 w-3" />
-        </button>
-        <button
-          onClick={handleClose}
-          className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[var(--danger)] hover:text-white transition-colors"
-          aria-label="关闭"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+      <div className="flex h-full flex-1 items-center justify-end">
+        <div data-tauri-drag-region className="h-full flex-1" />
+        <GlassButtonGroup size="sm" material="clear" aria-label="窗口控制">
+          <GlassButtonGroupItem
+            onClick={() => void win?.minimize()}
+            aria-label="最小化"
+            title="最小化"
+            className="px-2.5"
+          >
+            <Minus />
+          </GlassButtonGroupItem>
+          <GlassButtonGroupItem
+            onClick={() => void win?.toggleMaximize()}
+            aria-label={maximized ? "还原" : "最大化"}
+            title={maximized ? "还原" : "最大化"}
+            className="px-2.5"
+          >
+            {maximized ? <Copy /> : <Square />}
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator />
+          <GlassButtonGroupItem
+            onClick={handleClose}
+            aria-label="关闭"
+            title="关闭"
+            className="px-2.5 text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300"
+          >
+            <X />
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
       </div>
     </header>
   );

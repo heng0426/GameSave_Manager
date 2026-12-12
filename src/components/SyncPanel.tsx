@@ -1,10 +1,8 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
-  ChevronDown,
   Cloud,
   CloudDownload,
   CloudUpload,
@@ -15,6 +13,14 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useState } from "react";
+import {
+  GlassAccordion,
+  GlassAccordionContent,
+  GlassAccordionItem,
+  GlassAccordionTrigger,
+} from "@/components/liquid-glass/glass-accordion";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { api, formatBytes, formatRelativeTime } from "../lib/api";
 import { useAppStore } from "../store/useAppStore";
 import type { GameSyncState } from "../types";
@@ -44,7 +50,6 @@ export function SyncPanel() {
   const [repoInput, setRepoInput] = useState(config?.github_repo ?? "gamesave-vault");
   const [connecting, setConnecting] = useState(false);
   const [creatingRepo, setCreatingRepo] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
 
   const summaries = Object.values(syncBySlug);
 
@@ -90,23 +95,28 @@ export function SyncPanel() {
             </div>
 
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <input
+              <GlassInput
+                size="md"
                 type="password"
                 value={patInput}
-                onChange={(e) => setPatInput(e.target.value)}
+                onValueChange={setPatInput}
                 placeholder="粘贴 GitHub PAT (需 repo 权限)"
-                className="ios-input h-10 rounded-xl px-3.5 text-[13px]"
+                clearLabel="清空令牌"
+                aria-label="GitHub PAT 令牌"
+                className="w-full"
               />
-              <input
-                type="text"
+              <GlassInput
+                size="md"
                 value={repoInput}
-                onChange={(e) => setRepoInput(e.target.value)}
+                onValueChange={setRepoInput}
                 placeholder="私有仓库名 (默认 gamesave-vault)"
-                className="ios-input h-10 rounded-xl px-3.5 text-[13px]"
+                clearLabel="清空仓库名"
+                aria-label="私有仓库名"
+                className="w-full"
               />
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               {githubStatus?.error ? (
                 <span className="text-[12px] text-[var(--danger)]">{githubStatus.error}</span>
               ) : (
@@ -114,14 +124,17 @@ export function SyncPanel() {
                   令牌加密存于 Windows 凭据管理器
                 </span>
               )}
-              <button
+              <GlassButton
+                size="sm"
+                material="tinted"
                 onClick={() => void handleConnect()}
                 disabled={connecting || !patInput.trim()}
-                className="ios-btn-primary flex h-9 items-center gap-2 rounded-xl px-4 text-[13px] font-medium disabled:opacity-50"
+                icon={connecting ? <Loader2 className="animate-spin" /> : undefined}
+                iconPosition="start"
+                className="bg-[#007AFF] text-white dark:bg-[#0A84FF]"
               >
-                {connecting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>连接</span>
-              </button>
+                {connecting ? "连接中..." : "连接"}
+              </GlassButton>
             </div>
           </div>
         ) : (
@@ -150,40 +163,39 @@ export function SyncPanel() {
 
             <div className="flex items-center gap-2">
               {!githubStatus.repo_exists ? (
-                <button
+                <GlassButton
+                  size="sm"
+                  material="tinted"
                   onClick={() => void handleCreateRepo()}
                   disabled={creatingRepo}
-                  className="ios-btn-primary flex h-9 items-center gap-1.5 rounded-xl px-4 text-[13px] font-medium"
+                  icon={creatingRepo ? <Loader2 className="animate-spin" /> : <Plus />}
+                  iconPosition="start"
+                  className="bg-[#007AFF] text-white dark:bg-[#0A84FF]"
                 >
-                  {creatingRepo ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Plus className="h-3.5 w-3.5" />
-                  )}
-                  <span>一键创建私有库</span>
-                </button>
+                  {creatingRepo ? "创建中..." : "一键创建私有库"}
+                </GlassButton>
               ) : (
                 <>
-                  <button
+                  <GlassButton
+                    size="sm"
+                    material="clear"
                     onClick={() => void refreshGitHub()}
                     disabled={busyAction !== null}
-                    className="ios-btn-glass flex h-9 w-9 items-center justify-center rounded-xl"
+                    icon={<RefreshCw />}
                     title="刷新云端状态"
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                  </button>
-                  <button
+                    aria-label="刷新云端状态"
+                  />
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
                     onClick={() => void syncAll()}
                     disabled={busyAction !== null}
-                    className="ios-btn-primary flex h-9 items-center gap-1.5 rounded-xl px-4 text-[13px] font-medium disabled:opacity-50"
+                    icon={busyAction === "sync_all" ? <Loader2 className="animate-spin" /> : <Cloud />}
+                    iconPosition="start"
+                    className="bg-[#007AFF] text-white dark:bg-[#0A84FF]"
                   >
-                    {busyAction === "sync_all" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Cloud className="h-4 w-4" />
-                    )}
-                    <span>全部同步</span>
-                  </button>
+                    {busyAction === "sync_all" ? "同步中..." : "全部同步"}
+                  </GlassButton>
                 </>
               )}
             </div>
@@ -192,64 +204,64 @@ export function SyncPanel() {
       </div>
 
       {/* Collapsible GitHub PAT Connection Guide */}
-      <div className="glass-card mt-3 overflow-hidden rounded-2xl">
-        <button
-          onClick={() => setShowGuide((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-[var(--glass-hover)]"
-        >
-          <span className="flex items-center gap-2 text-[13px] font-medium">
-            <BookOpen className="h-4 w-4 text-[var(--accent)]" />
-            <span>连接教程：如何获取 GitHub PAT 令牌</span>
-          </span>
-          <ChevronDown
-            className={`h-4 w-4 text-[var(--text-secondary)] transition-transform duration-200 ${
-              showGuide ? "rotate-180" : ""
-            }`}
-          />
-        </button>
-
-        <AnimatePresence initial={false}>
-          {showGuide && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
-              className="overflow-hidden border-t border-[var(--glass-border)]"
-            >
-              <div className="space-y-2.5 px-4 py-3.5 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+      <div className="mt-3">
+        <GlassAccordion variant="tiles">
+          <GlassAccordionItem value="pat-guide">
+            <GlassAccordionTrigger className="items-center text-[13px]! font-medium hover:no-underline">
+              <span className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-[var(--accent)]" />
+                <span>连接教程：如何获取 GitHub PAT 令牌</span>
+              </span>
+            </GlassAccordionTrigger>
+            <GlassAccordionContent className="text-[13px]!">
+              <div className="space-y-2.5 pt-1 leading-relaxed text-[var(--text-secondary)]">
                 <ol className="list-decimal space-y-1.5 pl-4">
                   <li>
-                    点击下方按钮进入 GitHub 的 <strong className="text-[var(--text-primary)]">Personal Access Token (Classic)</strong> 创建页面。
+                    点击下方按钮进入 GitHub 的{" "}
+                    <strong className="text-[var(--text-primary)]">
+                      Personal Access Token (Classic)
+                    </strong>{" "}
+                    创建页面。
                   </li>
                   <li>
-                    <strong className="text-[var(--text-primary)]">Expiration</strong> 建议选长期或 No expiration，确保勾选 <strong className="text-[var(--text-primary)]">repo</strong> 权限（用于读写私有存档库与大文件 Releases）。
+                    <strong className="text-[var(--text-primary)]">Expiration</strong> 建议选长期或 No
+                    expiration，确保勾选 <strong className="text-[var(--text-primary)]">repo</strong>{" "}
+                    权限（用于读写私有存档库与大文件 Releases）。
                   </li>
                   <li>
-                    点击页面底部 <strong className="text-[var(--text-primary)]">Generate token</strong>，复制生成的 <code className="rounded bg-[var(--glass-input)] px-1.5 py-0.5 text-[12px] text-[var(--text-primary)]">ghp_...</code> 令牌粘贴到上方输入框并点击「连接」。
+                    点击页面底部{" "}
+                    <strong className="text-[var(--text-primary)]">Generate token</strong>，复制生成的{" "}
+                    <code className="rounded bg-[var(--glass-input)] px-1.5 py-0.5 text-[12px] text-[var(--text-primary)]">
+                      ghp_...
+                    </code>{" "}
+                    令牌粘贴到上方输入框并点击「连接」。
                   </li>
                   <li>
-                    首次连接后若提示仓库尚未创建，点击「一键创建私有库」即可自动建库；后续 &gt;5MB 中大体积 3A 存档会自动走 Releases 原始二进制通道加速上传（免 Base64 膨胀，单档支持 2GB）。
+                    首次连接后若提示仓库尚未创建，点击「一键创建私有库」即可自动建库；后续 &gt;5MB
+                    中大体积 3A 存档会自动走 Releases 原始二进制通道加速上传（免 Base64 膨胀，单档支持
+                    2GB）。
                   </li>
                 </ol>
 
                 <div className="pt-1">
-                  <button
+                  <GlassButton
+                    size="sm"
+                    material="clear"
                     onClick={() =>
                       void openUrl(
                         "https://github.com/settings/tokens/new?description=GameSave+Manager&scopes=repo"
                       )
                     }
-                    className="ios-btn-glass inline-flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-[12px] font-medium text-[var(--accent)]"
+                    icon={<ExternalLink className="text-[#007AFF] dark:text-[#0A84FF]" />}
+                    iconPosition="start"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    <span>打开 GitHub 一键创建 PAT 页面</span>
-                  </button>
+                    打开 GitHub 一键创建 PAT 页面
+                  </GlassButton>
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </GlassAccordionContent>
+          </GlassAccordionItem>
+        </GlassAccordion>
       </div>
 
       {/* Sync List */}
@@ -260,7 +272,7 @@ export function SyncPanel() {
               暂无本地或云端快照，先在游戏库备份一款游戏
             </div>
           ) : (
-            <div className="glass-card divide-y divide-[var(--glass-border)] overflow-hidden rounded-2xl">
+            <div className="glass-card divide-y divide-[var(--glass-border)] rounded-2xl">
               {summaries.map((item) => {
                 const st = STATE_META[item.state];
                 const latest = item.local_latest ?? item.remote_latest;
@@ -287,39 +299,47 @@ export function SyncPanel() {
 
                     <div className="flex shrink-0 items-center gap-2">
                       {item.state === "conflict" && (
-                        <button
+                        <GlassButton
+                          size="sm"
+                          material="tinted"
                           onClick={() => setConflictTarget(item)}
-                          className="flex h-8 items-center gap-1.5 rounded-xl bg-[var(--danger)] px-3 text-[12px] font-medium text-white"
+                          icon={<AlertTriangle />}
+                          iconPosition="start"
+                          className="bg-[#E53935] text-white dark:bg-[#FF453A]"
                         >
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          <span>解决冲突</span>
-                        </button>
+                          解决冲突
+                        </GlassButton>
                       )}
 
                       {(item.state === "local_ahead" || item.state === "local_only") &&
                         item.local_latest && (
-                          <button
+                          <GlassButton
+                            size="sm"
+                            material="tinted"
                             onClick={() => void pushSnapshot(item.game_slug, item.local_latest!.id)}
                             disabled={busyAction !== null}
-                            className="ios-btn-primary flex h-8 items-center gap-1.5 rounded-xl px-3 text-[12px] font-medium disabled:opacity-50"
+                            icon={<CloudUpload />}
+                            iconPosition="start"
+                            className="bg-[#007AFF] text-white dark:bg-[#0A84FF]"
                           >
-                            <CloudUpload className="h-3.5 w-3.5" />
-                            <span>上传</span>
-                          </button>
+                            上传
+                          </GlassButton>
                         )}
 
                       {(item.state === "remote_ahead" || item.state === "remote_only") &&
                         item.remote_latest && (
-                          <button
+                          <GlassButton
+                            size="sm"
+                            material="clear"
                             onClick={() =>
                               void pullSnapshot(item.game_slug, item.remote_latest!.id, true)
                             }
                             disabled={busyAction !== null}
-                            className="ios-btn-glass flex h-8 items-center gap-1.5 rounded-xl px-3 text-[12px] font-medium text-[var(--accent)] disabled:opacity-50"
+                            icon={<CloudDownload className="text-[#007AFF] dark:text-[#0A84FF]" />}
+                            iconPosition="start"
                           >
-                            <CloudDownload className="h-3.5 w-3.5" />
-                            <span>拉取恢复</span>
-                          </button>
+                            拉取恢复
+                          </GlassButton>
                         )}
 
                       {item.state === "synced" && (

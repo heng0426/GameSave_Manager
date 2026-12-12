@@ -1,7 +1,14 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { AnimatePresence, motion } from "framer-motion";
-import { FolderOpen, X } from "lucide-react";
-import { useState } from "react";
+import { FolderOpen } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import {
+  GlassDialog,
+  GlassDialogContent,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from "@/components/liquid-glass/glass-dialog";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { useAppStore } from "../store/useAppStore";
 
 export function AddCustomGameModal() {
@@ -21,7 +28,8 @@ export function AddCustomGameModal() {
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
     if (!name.trim() || !savePath.trim()) return;
     const appIdNum = steamAppId.trim() ? Number(steamAppId.trim()) : null;
     await addCustomGame({
@@ -37,93 +45,87 @@ export function AddCustomGameModal() {
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-        >
-          <motion.div
-            initial={{ scale: 0.94, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.94, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 400, damping: 32 }}
-            className="glass-elevated w-full max-w-md rounded-[24px] p-6"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[16px] font-semibold">添加自定义游戏</h3>
-              <button
-                onClick={() => setOpen(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[var(--glass-hover)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+    <GlassDialog open={isOpen} onOpenChange={setOpen}>
+      <GlassDialogContent className="w-[min(30rem,calc(100%-2rem))]!">
+        <GlassDialogTitle>添加自定义游戏</GlassDialogTitle>
 
-            <div className="mt-4 space-y-3">
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="游戏名称"
-                className="ios-input h-10 w-full rounded-xl px-3.5 text-[13px]"
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
+            <GlassInput
+              size="md"
+              value={name}
+              onValueChange={setName}
+              placeholder="游戏名称"
+              clearLabel="清空游戏名称"
+              aria-label="游戏名称"
+              required
+              className="w-full"
+            />
+
+            <div className="flex items-center gap-2">
+              <GlassInput
+                size="md"
+                value={savePath}
+                onValueChange={setSavePath}
+                placeholder="存档目录路径"
+                clearLabel="清空路径"
+                aria-label="存档目录路径"
+                required
+                className="min-w-0 flex-1"
               />
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={savePath}
-                  onChange={(e) => setSavePath(e.target.value)}
-                  placeholder="存档目录路径"
-                  className="ios-input h-10 flex-1 rounded-xl px-3.5 text-[13px]"
-                />
-                <button
-                  onClick={() => void pickFolder()}
-                  className="ios-btn-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                  title="选择文件夹"
-                >
-                  <FolderOpen className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  value={exeName}
-                  onChange={(e) => setExeName(e.target.value)}
-                  placeholder="进程名（可选，如 game.exe）"
-                  className="ios-input h-10 rounded-xl px-3.5 text-[13px]"
-                />
-                <input
-                  type="text"
-                  value={steamAppId}
-                  onChange={(e) => setSteamAppId(e.target.value)}
-                  placeholder="Steam AppID（可选，拉封面）"
-                  className="ios-input h-10 rounded-xl px-3.5 text-[13px]"
-                />
-              </div>
+              <GlassButton
+                size="md"
+                material="clear"
+                onClick={() => void pickFolder()}
+                icon={<FolderOpen />}
+                title="选择文件夹"
+                aria-label="选择文件夹"
+              />
             </div>
 
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                onClick={() => setOpen(false)}
-                className="ios-btn-glass h-9 rounded-xl px-4 text-[13px] font-medium"
-              >
-                取消
-              </button>
-              <button
-                onClick={() => void handleSubmit()}
-                disabled={!name.trim() || !savePath.trim()}
-                className="ios-btn-primary h-9 rounded-xl px-5 text-[13px] font-medium disabled:opacity-50"
-              >
-                保存
-              </button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <GlassInput
+                size="md"
+                value={exeName}
+                onValueChange={setExeName}
+                placeholder="进程名（可选）"
+                clearLabel="清空进程名"
+                aria-label="进程名"
+                className="w-full"
+              />
+              <GlassInput
+                size="md"
+                value={steamAppId}
+                onValueChange={setSteamAppId}
+                placeholder="Steam AppID（可选）"
+                clearLabel="清空 AppID"
+                aria-label="Steam AppID"
+                className="w-full"
+              />
             </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          </div>
+
+          <GlassDialogFooter>
+            <GlassButton
+              type="button"
+              size="lg"
+              material="clear"
+              onClick={() => setOpen(false)}
+            >
+              取消
+            </GlassButton>
+            <GlassButton
+              type="submit"
+              size="lg"
+              material="tinted"
+              disabled={!name.trim() || !savePath.trim()}
+              className="bg-[#007AFF] text-white dark:bg-[#0A84FF]"
+            >
+              保存
+            </GlassButton>
+          </GlassDialogFooter>
+        </form>
+      </GlassDialogContent>
+    </GlassDialog>
   );
 }

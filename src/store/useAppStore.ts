@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { api } from "../lib/api";
 import type {
   AppConfig,
@@ -14,11 +15,7 @@ import type {
 
 export type NavTab = "library" | "sync" | "settings";
 
-export interface ToastNotice {
-  id: number;
-  kind: "success" | "error" | "info";
-  message: string;
-}
+export type ToastKind = "success" | "error" | "info";
 
 interface AppStore {
   config: AppConfig | null;
@@ -39,7 +36,6 @@ interface AppStore {
 
   scanning: boolean;
   busyAction: string | null;
-  toast: ToastNotice | null;
 
   setActiveTab: (tab: NavTab) => void;
   setSearchQuery: (q: string) => void;
@@ -47,8 +43,7 @@ interface AppStore {
   selectGame: (slug: string | null) => void;
   setConflictTarget: (item: GameSyncSummary | null) => void;
   setShowAddCustomModal: (open: boolean) => void;
-  showToast: (kind: ToastNotice["kind"], message: string) => void;
-  clearToast: () => void;
+  showToast: (kind: ToastKind, message: string) => void;
 
   bootstrap: () => Promise<void>;
   rescan: () => Promise<void>;
@@ -87,8 +82,6 @@ interface AppStore {
   fetchCoversForGames: (games: DetectedGame[]) => Promise<void>;
 }
 
-let toastTimer: number | null = null;
-
 export const useAppStore = create<AppStore>((set, get) => ({
   config: null,
   games: [],
@@ -108,7 +101,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   scanning: false,
   busyAction: null,
-  toast: null,
 
   setActiveTab: (activeTab) => set({ activeTab }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
@@ -118,13 +110,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setShowAddCustomModal: (showAddCustomModal) => set({ showAddCustomModal }),
 
   showToast: (kind, message) => {
-    if (toastTimer) window.clearTimeout(toastTimer);
-    set({ toast: { id: Date.now(), kind, message } });
-    toastTimer = window.setTimeout(() => {
-      set({ toast: null });
-    }, 3600);
+    if (kind === "success") {
+      toast.success(message);
+    } else if (kind === "error") {
+      toast.error(message);
+    } else {
+      toast.info(message);
+    }
   },
-  clearToast: () => set({ toast: null }),
 
   bootstrap: async () => {
     try {

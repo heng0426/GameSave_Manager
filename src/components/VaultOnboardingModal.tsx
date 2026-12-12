@@ -1,6 +1,16 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, HardDrive, Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import {
+  GlassDialog,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogIcon,
+  GlassDialogTitle,
+} from "@/components/liquid-glass/glass-dialog";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { useAppStore } from "../store/useAppStore";
 
 export function VaultOnboardingModal() {
@@ -16,52 +26,82 @@ export function VaultOnboardingModal() {
     }
   }, [config, pathInput]);
 
-  if (!config || config.vault_initialized) return null;
+  const isOpen = Boolean(config && !config.vault_initialized);
 
   const pickDir = async () => {
-    const selected = await open({ directory: true, multiple: false, title: "选择备份库目录（建议非 C 盘）" });
+    const selected = await open({
+      directory: true,
+      multiple: false,
+      title: "选择备份库目录（建议非 C 盘）",
+    });
     if (typeof selected === "string") {
       setPathInput(selected);
     }
   };
 
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!pathInput.trim() || busyAction === "vault") return;
+    void setVaultPath(pathInput.trim(), false);
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-md">
-      <div className="glass-elevated w-full max-w-md rounded-[26px] p-6">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-white shadow-md">
-          <HardDrive className="h-6 w-6" />
-        </div>
+    <GlassDialog alert open={isOpen} onOpenChange={() => {}}>
+      <GlassDialogContent
+        className="w-[min(28rem,calc(100%-2rem))]!"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+      >
+        <GlassDialogIcon className="bg-[#007AFF]/15 text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#0A84FF]">
+          <HardDrive />
+        </GlassDialogIcon>
 
-        <h2 className="mt-4 text-[18px] font-semibold">选择本地备份库位置</h2>
-        <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+        <GlassDialogTitle>选择本地备份库位置</GlassDialogTitle>
+        <GlassDialogDescription>
           所有存档快照、高清封面与规则库均存于此处，默认避开 C 盘。
-        </p>
+        </GlassDialogDescription>
 
-        <div className="mt-4 flex items-center gap-2">
-          <input
-            type="text"
-            value={pathInput}
-            onChange={(e) => setPathInput(e.target.value)}
-            className="ios-input h-10 flex-1 rounded-xl px-3.5 text-[13px]"
-          />
-          <button
-            onClick={() => void pickDir()}
-            className="ios-btn-glass flex h-10 w-10 items-center justify-center rounded-xl"
-            title="浏览文件夹"
-          >
-            <FolderOpen className="h-4 w-4" />
-          </button>
-        </div>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <GlassInput
+              size="md"
+              value={pathInput}
+              onValueChange={setPathInput}
+              placeholder="备份库目录路径"
+              clearLabel="清空路径"
+              aria-label="备份库目录路径"
+              required
+              className="min-w-0 flex-1"
+            />
+            <GlassButton
+              size="md"
+              material="clear"
+              onClick={() => void pickDir()}
+              icon={<FolderOpen />}
+              title="浏览文件夹"
+              aria-label="浏览文件夹"
+            />
+          </div>
 
-        <button
-          onClick={() => void setVaultPath(pathInput, false)}
-          disabled={!pathInput.trim() || busyAction === "vault"}
-          className="ios-btn-primary mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-medium disabled:opacity-50"
-        >
-          {busyAction === "vault" && <Loader2 className="h-4 w-4 animate-spin" />}
-          <span>确认并开始扫描</span>
-        </button>
-      </div>
-    </div>
+          <GlassDialogFooter>
+            <GlassButton
+              type="submit"
+              size="lg"
+              material="tinted"
+              disabled={!pathInput.trim() || busyAction === "vault"}
+              icon={busyAction === "vault" ? <Loader2 className="animate-spin" /> : undefined}
+              iconPosition="start"
+              className="w-full bg-[#007AFF] text-white dark:bg-[#0A84FF]"
+            >
+              {busyAction === "vault" ? "初始化中..." : "确认并开始扫描"}
+            </GlassButton>
+          </GlassDialogFooter>
+        </form>
+      </GlassDialogContent>
+    </GlassDialog>
   );
 }
