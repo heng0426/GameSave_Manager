@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Gamepad2, Minus, Search, Square, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   GlassButtonGroup,
   GlassButtonGroupItem,
@@ -15,7 +15,7 @@ export function TitleBar() {
   const searchQuery = useAppStore((s) => s.searchQuery);
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
   const minimizeToTray = useAppStore((s) => s.config?.minimize_to_tray ?? false);
-  const [version, setVersion] = useState("1.0.1");
+  const [version, setVersion] = useState("1.1.0");
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -25,10 +25,13 @@ export function TitleBar() {
       .catch(() => {});
   }, []);
 
-  const win =
-    typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
-      ? getCurrentWindow()
-      : null;
+  const win = useMemo(
+    () =>
+      typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
+        ? getCurrentWindow()
+        : null,
+    []
+  );
 
   useEffect(() => {
     if (!win) return;

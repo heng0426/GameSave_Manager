@@ -1,6 +1,6 @@
 [package]
 name = "gamesave-manager"
-version = "1.0.1"
+version = "1.1.0"
 description = "Modern iOS-style single-player game save manager with GitHub cloud sync"
 authors = ["GameSave Manager"]
 edition = "2021"

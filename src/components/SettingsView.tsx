@@ -32,7 +32,7 @@ export function SettingsView() {
   const [proxyUrl, setProxyUrl] = useState("");
   const [systemProxy, setSystemProxy] = useState<string | null>(null);
   const [sgdbKey, setSgdbKey] = useState("");
-  const [appVersion, setAppVersion] = useState("1.0.1");
+  const [appVersion, setAppVersion] = useState("1.1.0");
 
   const refreshSystemProxy = () => {
     api

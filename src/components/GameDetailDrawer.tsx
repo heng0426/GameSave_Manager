@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   GlassAccordion,
   GlassAccordionContent,
@@ -38,6 +38,8 @@ import {
   toAssetUrl,
 } from "../lib/api";
 import { useAppStore } from "../store/useAppStore";
+
+const INITIAL_SNAPSHOT_LIMIT = 10;
 
 export function GameDetailDrawer() {
   const selectedSlug = useAppStore((s) => s.selectedGameSlug);
@@ -62,6 +64,14 @@ export function GameDetailDrawer() {
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [editingSnapId, setEditingSnapId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState("");
+  const [showAllSnapshots, setShowAllSnapshots] = useState(false);
+
+  useEffect(() => {
+    setShowAllSnapshots(false);
+    setEditingSnapId(null);
+    setShowNoteInput(false);
+    setBackupNote("");
+  }, [selectedSlug]);
 
   const openSaveFolder = async (targetPath: string) => {
     try {
@@ -123,26 +133,37 @@ export function GameDetailDrawer() {
         <>
           <motion.div
             key="drawer-backdrop"
+            data-glass-skip=""
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
             onClick={() => selectGame(null)}
-            className="fixed inset-0 z-30 bg-black/28 backdrop-blur-[2px]"
+            className="fixed inset-0 z-30 bg-black/28"
           />
 
           <motion.aside
             key="drawer-panel"
-            initial={{ x: 460, opacity: 0.9 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 460, opacity: 0.9 }}
-            transition={{ type: "spring", stiffness: 390, damping: 35 }}
+            initial={{ x: 36 }}
+            animate={{ x: 0 }}
+            exit={{ x: 36, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            onAnimationComplete={() => {
+              if (game) {
+                window.dispatchEvent(new Event("resize"));
+              }
+            }}
             className="glass-elevated fixed bottom-3 right-3 top-14 z-40 flex w-[430px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[24px]"
           >
             {/* Hero Banner */}
             <div className="relative h-40 shrink-0 overflow-hidden">
               {heroUrl ? (
-                <img src={heroUrl} alt={game.name} className="h-full w-full object-cover" />
+                <img
+                  src={heroUrl}
+                  alt={game.name}
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <div
                   className={`h-full w-full bg-gradient-to-br ${fallbackGradientForSlug(game.slug)}`}
@@ -270,7 +291,10 @@ export function GameDetailDrawer() {
                 </div>
               ) : (
                 <div className="glass-card divide-y divide-[var(--glass-border)] rounded-2xl">
-                  {localSnaps.map((snap) => {
+                  {(showAllSnapshots
+                    ? localSnaps
+                    : localSnaps.slice(0, INITIAL_SNAPSHOT_LIMIT)
+                  ).map((snap) => {
                     const isRestoring = busyAction === `restore:${snap.id}`;
                     const isPushing = busyAction === `push:${snap.id}`;
                     const isInCloud = cloudIds.has(snap.id);
@@ -418,6 +442,18 @@ export function GameDetailDrawer() {
                       </div>
                     );
                   })}
+
+                  {!showAllSnapshots && localSnaps.length > INITIAL_SNAPSHOT_LIMIT && (
+                    <div className="flex justify-center px-3.5 py-2.5">
+                      <GlassButton
+                        size="sm"
+                        material="clear"
+                        onClick={() => setShowAllSnapshots(true)}
+                      >
+                        {`展开其余 ${localSnaps.length - INITIAL_SNAPSHOT_LIMIT} 条快照`}
+                      </GlassButton>
+                    </div>
+                  )}
 
                   {cloudOnlySnaps.map((rec) => {
                     const isPulling = busyAction === `pull:${rec.meta.id}`;

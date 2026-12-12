@@ -14,7 +14,7 @@
 
 - **Rust**：通过根目录 `rust-toolchain.toml` 选用 `D:\Develop\Rust` 中的 `stable` 工具链（`CARGO_HOME` / `RUSTUP_HOME` 均位于 `D:\Develop\Rust`）；通过根目录 [.cargo/config.toml](.cargo/config.toml) 将 `target-dir` 隔离至 `D:/Develop/Build/cargo-target/GameSave_Manager`，不设全局 `CARGO_TARGET_DIR`，也不污染仓库目录。
 - **Node.js / npm**：通过根目录 [.npmrc](.npmrc) 指定 `cache=D:/Develop/npm/cache`，依赖位于工作区 `node_modules/`。
-- **当前版本**：`V1.0.1`。
+- **当前版本**：`V1.1.0`。
 
 ## 本地运行、测试与打包
 

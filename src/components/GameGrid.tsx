@@ -1,5 +1,5 @@
 import { Archive, Loader2, Plus, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { fallbackGradientForSlug, formatBytes, toAssetUrl } from "../lib/api";
@@ -12,6 +12,104 @@ const SOURCE_FILTERS = [
   { value: "standalone", label: "独立" },
   { value: "custom", label: "自定义" },
 ] as const;
+
+interface GameCardProps {
+  game: DetectedGame;
+  coverUrl: string | null;
+  dotColor: string;
+  dotTitle: string;
+  isBackingUp: boolean;
+  isBusy: boolean;
+  onSelect: (slug: string) => void;
+  onBackup: (game: DetectedGame) => Promise<boolean>;
+}
+
+const GameCard = memo(function GameCard({
+  game,
+  coverUrl,
+  dotColor,
+  dotTitle,
+  isBackingUp,
+  isBusy,
+  onSelect,
+  onBackup,
+}: GameCardProps) {
+  const [hovered, setHovered] = useState(false);
+  const initials = game.name.slice(0, 2).toUpperCase();
+
+  return (
+    <div
+      onClick={() => onSelect(game.slug)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(game.slug);
+        }
+      }}
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 260px" }}
+      className="group relative aspect-[2/3] cursor-pointer overflow-hidden rounded-[20px] border border-[var(--glass-border)] shadow-md transition-transform duration-200 will-change-transform hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+    >
+      {coverUrl ? (
+        <img
+          src={coverUrl}
+          alt={game.name}
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      ) : (
+        <div
+          className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${fallbackGradientForSlug(
+            game.slug
+          )}`}
+        >
+          <span className="text-4xl font-bold tracking-tight text-white/30">
+            {initials}
+          </span>
+        </div>
+      )}
+
+      {/* Top-right single status dot */}
+      <span
+        title={dotTitle}
+        className={`absolute right-3 top-3 h-2.5 w-2.5 rounded-full ring-2 ring-black/35 ${dotColor}`}
+      />
+
+      {/* Hover quick one-click backup button */}
+      {(hovered || isBackingUp) && (
+        <div
+          data-theme="dark"
+          className="absolute left-3 top-3"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <GlassButton
+            size="sm"
+            material="clear"
+            onClick={() => void onBackup(game)}
+            disabled={isBusy}
+            title="一键备份"
+            aria-label={`一键备份 ${game.name}`}
+            icon={isBackingUp ? <Loader2 className="animate-spin" /> : <Archive />}
+          />
+        </div>
+      )}
+
+      {/* Bottom gradient scrim + title + compact size */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3.5 pb-3.5 pt-12">
+        <div className="line-clamp-2 text-[14px] font-semibold leading-snug text-white">
+          {game.name}
+        </div>
+        <div className="tabular mt-1 text-[11px] text-white/70">
+          {formatBytes(game.total_bytes)}
+        </div>
+      </div>
+    </div>
+  );
+});
 
 export function GameGrid() {
   const games = useAppStore((s) => s.games);
@@ -27,7 +125,6 @@ export function GameGrid() {
   const scanning = useAppStore((s) => s.scanning);
   const backupGame = useAppStore((s) => s.backupGame);
   const busyAction = useAppStore((s) => s.busyAction);
-  const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -64,7 +161,7 @@ export function GameGrid() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center justify-between px-6 py-4">
+      <div className="flex shrink-0 items-center justify-between px-6 pb-2 pt-4">
         <GlassTabs
           aria-label="游戏来源筛选"
           size="sm"
@@ -100,7 +197,7 @@ export function GameGrid() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 pb-8">
+      <div className="flex-1 overflow-y-auto px-6 pb-8 pt-2">
         {scanning && games.length === 0 ? (
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -131,81 +228,18 @@ export function GameGrid() {
             {filtered.map((game) => {
               const coverUrl = toAssetUrl(coversBySlug[game.slug]?.cover_path);
               const dot = getStatusDot(game);
-              const isBackingUp = busyAction === `backup:${game.slug}`;
-              const initials = game.name.slice(0, 2).toUpperCase();
-
               return (
-                <div
+                <GameCard
                   key={game.id}
-                  onClick={() => selectGame(game.slug)}
-                  onMouseEnter={() => setHoveredSlug(game.slug)}
-                  onMouseLeave={() =>
-                    setHoveredSlug((cur) => (cur === game.slug ? null : cur))
-                  }
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      selectGame(game.slug);
-                    }
-                  }}
-                  className="group relative aspect-[2/3] cursor-pointer overflow-hidden rounded-[20px] border border-[var(--glass-border)] shadow-md transition-transform duration-200 hover:-translate-y-1 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                >
-                  {coverUrl ? (
-                    <img
-                      src={coverUrl}
-                      alt={game.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                  ) : (
-                    <div
-                      className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${fallbackGradientForSlug(
-                        game.slug
-                      )}`}
-                    >
-                      <span className="text-4xl font-bold tracking-tight text-white/30">
-                        {initials}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Top-right single status dot */}
-                  <span
-                    title={dot.title}
-                    className={`absolute right-3 top-3 h-2.5 w-2.5 rounded-full ring-2 ring-black/35 ${dot.color}`}
-                  />
-
-                  {/* Hover quick one-click backup button */}
-                  {(hoveredSlug === game.slug || isBackingUp) && (
-                    <div
-                      data-theme="dark"
-                      className="absolute left-3 top-3"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <GlassButton
-                        size="sm"
-                        material="clear"
-                        onClick={() => void backupGame(game)}
-                        disabled={busyAction !== null}
-                        title="一键备份"
-                        aria-label={`一键备份 ${game.name}`}
-                        icon={isBackingUp ? <Loader2 className="animate-spin" /> : <Archive />}
-                      />
-                    </div>
-                  )}
-
-                  {/* Bottom gradient scrim + title + compact size */}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3.5 pb-3.5 pt-12">
-                    <div className="line-clamp-2 text-[14px] font-semibold leading-snug text-white">
-                      {game.name}
-                    </div>
-                    <div className="tabular mt-1 text-[11px] text-white/70">
-                      {formatBytes(game.total_bytes)}
-                    </div>
-                  </div>
-                </div>
+                  game={game}
+                  coverUrl={coverUrl}
+                  dotColor={dot.color}
+                  dotTitle={dot.title}
+                  isBackingUp={busyAction === `backup:${game.slug}`}
+                  isBusy={busyAction !== null}
+                  onSelect={selectGame}
+                  onBackup={backupGame}
+                />
               );
             })}
           </div>
