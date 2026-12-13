@@ -1,5 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Copy, Gamepad2, Minus, Search, Square, X } from "lucide-react";
+import { Copy, Minus, Search, Square, X } from "lucide-react";
+import appIconUrl from "../../src-tauri/icons/128x128.png";
 import { useEffect, useMemo, useState } from "react";
 import {
   GlassButtonGroup,
@@ -64,9 +65,12 @@ export function TitleBar() {
         data-tauri-drag-region
         className="flex h-full flex-1 items-center gap-2.5"
       >
-        <div className="pointer-events-none flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent)] text-white shadow-sm">
-          <Gamepad2 className="h-3.5 w-3.5" />
-        </div>
+        <img
+          src={appIconUrl}
+          alt="GameSave"
+          draggable={false}
+          className="pointer-events-none h-7 w-7 shrink-0 object-contain select-none"
+        />
         <span className="pointer-events-none text-[13px] font-semibold tracking-tight">GameSave</span>
         <span className="tabular pointer-events-none rounded-full bg-[var(--glass-input)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
           V{version}
