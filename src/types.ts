@@ -58,13 +58,63 @@ export interface CustomGameInput {
   steam_app_id?: number | null;
 }
 
+export type ProxyMode = "system" | "custom" | "direct";
+
+export interface ProxyConfig {
+  mode: ProxyMode;
+  url: string;
+}
+
+export interface UpdateConfig {
+  autoCheck: boolean;
+  skippedVersion: string;
+  lastCheckedAt: number;
+}
+
+export type AppUpdatePhase =
+  | "idle"
+  | "checking"
+  | "up_to_date"
+  | "available"
+  | "downloading"
+  | "verifying"
+  | "ready_to_install"
+  | "installing"
+  | "error";
+
+export interface WindowsUpdateInfo {
+  version: string;
+  fileName: string;
+  sha256: string;
+  sizeBytes: number;
+}
+
+export interface AppUpdateStatus {
+  phase: AppUpdatePhase;
+  currentVersion: string;
+  latestWindows: WindowsUpdateInfo | null;
+  changelog: string[];
+  publishedAt: string | null;
+  downloadedBytes: number;
+  totalBytes: number;
+  speedBps: number;
+  percent: number;
+  stagedReady: boolean;
+  canSelfReplace: boolean;
+  selfReplaceBlockReason: string | null;
+  lastCheckedAt: number;
+  error: string | null;
+  skipped: boolean;
+  postUpdateNotice: string | null;
+}
+
 export interface AppConfig {
   vault_path: string;
   vault_initialized: boolean;
   device_name: string;
   retention_count: number;
-  use_system_proxy: boolean;
-  manual_proxy_url: string | null;
+  proxy: ProxyConfig;
+  update: UpdateConfig;
   theme: "system" | "light" | "dark";
   auto_backup_on_exit: boolean;
   auto_push_on_backup: boolean;

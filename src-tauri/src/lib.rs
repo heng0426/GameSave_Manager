@@ -1,9 +1,11 @@
+pub mod app_update;
 pub mod backup;
 pub mod config;
 pub mod cover;
 pub mod github;
 pub mod manifest;
 pub mod models;
+pub mod proxy;
 pub mod scanner;
 pub mod tray;
 pub mod watcher;
@@ -30,21 +32,39 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
-use tauri::{Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tokio::sync::broadcast;
 
 pub struct AppState {
     pub config: RwLock<AppConfig>,
     pub manifest: RwLock<Option<Arc<ManifestIndex>>>,
     pub last_scan: RwLock<Vec<DetectedGame>>,
+    pub app_update: app_update::AppUpdateManager,
+    pub update_status_tx: broadcast::Sender<app_update::AppUpdateStatus>,
 }
 
 impl AppState {
-    pub fn new() -> Self {
+    pub fn new_with_update_notice(post_update_notice: Option<String>) -> Self {
+        let mut cfg = load_config();
+        if !cfg.update.skipped_version.trim().is_empty()
+            && !app_update::is_newer_version(&cfg.update.skipped_version, app_update::APP_VERSION)
+        {
+            cfg.update.skipped_version.clear();
+            let _ = save_config(&cfg);
+        }
+        let last_checked = cfg.update.last_checked_at;
+        let (update_status_tx, _) = broadcast::channel(32);
         Self {
-            config: RwLock::new(load_config()),
+            config: RwLock::new(cfg),
             manifest: RwLock::new(None),
             last_scan: RwLock::new(Vec::new()),
+            app_update: app_update::AppUpdateManager::new(last_checked, post_update_notice),
+            update_status_tx,
         }
+    }
+
+    pub fn emit_app_update_status(&self) {
+        let _ = self.update_status_tx.send(self.app_update.snapshot());
     }
 
     pub fn get_or_load_manifest(&self) -> Result<Arc<ManifestIndex>, String> {
@@ -87,11 +107,94 @@ fn get_system_proxy() -> Option<String> {
 #[tauri::command]
 fn save_app_config(
     state: State<'_, Arc<AppState>>,
-    new_config: AppConfig,
+    mut new_config: AppConfig,
 ) -> Result<AppConfig, String> {
+    if new_config.proxy.mode == proxy::ProxyMode::Custom {
+        let trimmed = new_config.proxy.url.trim().to_string();
+        if trimmed.is_empty() {
+            return Err("请输入代理地址，或切换为系统代理 / 直连".to_string());
+        }
+        new_config.proxy.url = proxy::validate_proxy_url(&trimmed)?;
+    } else {
+        new_config.proxy.url = new_config.proxy.url.trim().to_string();
+    }
     save_config(&new_config)?;
     *state.config.write().unwrap() = new_config.clone();
     Ok(new_config)
+}
+
+#[tauri::command]
+fn get_app_update_state(state: State<'_, Arc<AppState>>) -> app_update::AppUpdateStatus {
+    state.app_update.snapshot()
+}
+
+#[tauri::command]
+fn consume_post_update_notice(state: State<'_, Arc<AppState>>) -> Option<String> {
+    let notice = state.app_update.consume_post_update_notice();
+    if notice.is_some() {
+        state.emit_app_update_status();
+    }
+    notice
+}
+
+#[tauri::command]
+async fn check_app_update(
+    state: State<'_, Arc<AppState>>,
+) -> Result<app_update::AppUpdateStatus, String> {
+    Ok(app_update::check_for_updates(Arc::clone(&state), true).await)
+}
+
+#[tauri::command]
+fn start_app_update_download(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    app_update::spawn_windows_update_download(Arc::clone(&state))
+}
+
+#[tauri::command]
+fn cancel_app_update(state: State<'_, Arc<AppState>>) -> app_update::AppUpdateStatus {
+    app_update::cancel_active_update(&state)
+}
+
+#[tauri::command]
+fn apply_app_update(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let silent = app
+        .get_webview_window("main")
+        .and_then(|w| w.is_visible().ok())
+        .map(|visible| !visible)
+        .unwrap_or(false);
+    app_update::apply_staged_windows_update(&state, silent)?;
+    app.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
+fn skip_app_update_version(
+    state: State<'_, Arc<AppState>>,
+    version: String,
+) -> Result<app_update::AppUpdateStatus, String> {
+    app_update::skip_update_version(&state, version)
+}
+
+#[tauri::command]
+fn export_staged_windows_update(state: State<'_, Arc<AppState>>) -> Result<String, String> {
+    app_update::export_staged_windows_update_to_downloads(&state)
+}
+
+#[tauri::command]
+fn save_update_settings(
+    state: State<'_, Arc<AppState>>,
+    auto_check: bool,
+) -> Result<AppConfig, String> {
+    let mut cfg = state.config.write().unwrap();
+    cfg.update.auto_check = auto_check;
+    save_config(&cfg)?;
+    Ok(cfg.clone())
+}
+
+#[tauri::command]
+fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
+    app_update::relaunch_as_admin()?;
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -531,7 +634,8 @@ fn open_in_explorer(path: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app_state = Arc::new(AppState::new());
+    let post_update_notice = app_update::handle_startup_update_args();
+    let app_state = Arc::new(AppState::new_with_update_notice(post_update_notice));
     let state_for_setup = Arc::clone(&app_state);
     let state_for_close = Arc::clone(&app_state);
 
@@ -581,6 +685,20 @@ pub fn run() {
 
             let _ = tray::setup_system_tray(app.handle(), Arc::clone(&state_for_setup));
             watcher::spawn_process_watcher(app.handle().clone(), Arc::clone(&state_for_setup));
+
+            let app_handle_for_update = app.handle().clone();
+            let mut rx_for_update = state_for_setup.update_status_tx.subscribe();
+            tauri::async_runtime::spawn(async move {
+                while let Ok(status) = rx_for_update.recv().await {
+                    let _ = app_handle_for_update.emit("app-update-state", &status);
+                }
+            });
+
+            let state_for_auto_update = Arc::clone(&state_for_setup);
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+                app_update::maybe_auto_check_on_startup(state_for_auto_update).await;
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -613,7 +731,17 @@ pub fn run() {
             github_resolve_conflict,
             github_sync_all,
             get_game_cover,
-            open_in_explorer
+            open_in_explorer,
+            get_app_update_state,
+            consume_post_update_notice,
+            check_app_update,
+            start_app_update_download,
+            cancel_app_update,
+            apply_app_update,
+            skip_app_update_version,
+            export_staged_windows_update,
+            save_update_settings,
+            relaunch_as_admin
         ])
         .run(tauri::generate_context!())
         .expect("error while running GameSave Manager");

@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import type {
   AppConfig,
+  AppUpdateStatus,
   BackupOutcome,
   BatchBackupItem,
   CloudSnapshotRecord,
@@ -108,6 +109,19 @@ export const api = {
   getGameCover: (gameSlug: string, gameName: string, steamAppId: number | null) =>
     invoke<CoverAssets>("get_game_cover", { gameSlug, gameName, steamAppId }),
   openInExplorer: (path: string) => invoke<void>("open_in_explorer", { path }),
+
+  getAppUpdateState: () => invoke<AppUpdateStatus>("get_app_update_state"),
+  consumePostUpdateNotice: () => invoke<string | null>("consume_post_update_notice"),
+  checkAppUpdate: () => invoke<AppUpdateStatus>("check_app_update"),
+  startAppUpdateDownload: () => invoke<void>("start_app_update_download"),
+  cancelAppUpdate: () => invoke<AppUpdateStatus>("cancel_app_update"),
+  applyAppUpdate: () => invoke<void>("apply_app_update"),
+  skipAppUpdateVersion: (version: string) =>
+    invoke<AppUpdateStatus>("skip_app_update_version", { version }),
+  exportStagedWindowsUpdate: () => invoke<string>("export_staged_windows_update"),
+  saveUpdateSettings: (autoCheck: boolean) =>
+    invoke<AppConfig>("save_update_settings", { autoCheck }),
+  relaunchAsAdmin: () => invoke<void>("relaunch_as_admin"),
 };
 
 export function toAssetUrl(localPath: string | null | undefined): string | null {

@@ -1,4 +1,6 @@
+use crate::app_update::UpdateConfig;
 use crate::models::CustomGameRule;
+use crate::proxy::{self, ProxyConfig};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,8 +11,10 @@ pub struct AppConfig {
     pub vault_initialized: bool,
     pub device_name: String,
     pub retention_count: usize,
-    pub use_system_proxy: bool,
-    pub manual_proxy_url: Option<String>,
+    #[serde(default)]
+    pub proxy: ProxyConfig,
+    #[serde(default)]
+    pub update: UpdateConfig,
     pub theme: String, // "system" | "light" | "dark"
     pub auto_backup_on_exit: bool,
     pub auto_push_on_backup: bool,
@@ -33,8 +37,8 @@ impl Default for AppConfig {
             vault_initialized: false,
             device_name: host,
             retention_count: 10,
-            use_system_proxy: true,
-            manual_proxy_url: None,
+            proxy: ProxyConfig::default(),
+            update: UpdateConfig::default(),
             theme: "system".to_string(),
             auto_backup_on_exit: true,
             auto_push_on_backup: false,
@@ -129,98 +133,11 @@ pub fn ensure_vault_dirs(vault: &Path) -> Result<(), String> {
 }
 
 pub fn build_http_client(cfg: &AppConfig) -> Result<reqwest::Client, String> {
-    let mut builder = reqwest::Client::builder()
-        .user_agent("GameSaveManager/1.0")
-        .connect_timeout(std::time::Duration::from_secs(20))
-        .read_timeout(std::time::Duration::from_secs(180))
-        .tcp_keepalive(Some(std::time::Duration::from_secs(30)))
-        // HTTP/1.1 avoids HTTP/2 stream resets and stalls through local proxies on large uploads
-        .http1_only();
-
-    if cfg.use_system_proxy {
-        if let Some(sys_proxy) = detect_windows_system_proxy() {
-            let proxy = reqwest::Proxy::all(&sys_proxy)
-                .map_err(|e| format!("系统代理格式无效 ({sys_proxy}): {e}"))?;
-            builder = builder.proxy(proxy);
-        } else {
-            builder = builder.no_proxy();
-        }
-    } else if let Some(ref manual) = cfg.manual_proxy_url {
-        let trimmed = manual.trim();
-        if !trimmed.is_empty() {
-            let normalized = if trimmed.contains("://") {
-                trimmed.to_string()
-            } else {
-                format!("http://{trimmed}")
-            };
-            let proxy = reqwest::Proxy::all(&normalized)
-                .map_err(|e| format!("手动代理格式无效 ({normalized}): {e}"))?;
-            builder = builder.proxy(proxy);
-        } else {
-            builder = builder.no_proxy();
-        }
-    } else {
-        builder = builder.no_proxy();
-    }
-
-    builder.build().map_err(|e| format!("创建网络客户端失败: {e}"))
+    let ua = format!("GameSaveManager/{}", env!("CARGO_PKG_VERSION"));
+    let (client, _) = proxy::build_http_client(&cfg.proxy, 20, None, Some(180), Some(&ua), true)?;
+    Ok(client)
 }
 
-#[cfg(windows)]
 pub fn detect_windows_system_proxy() -> Option<String> {
-    use winreg::enums::HKEY_CURRENT_USER;
-    use winreg::RegKey;
-
-    if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER)
-        .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings")
-    {
-        let enabled: u32 = key.get_value("ProxyEnable").unwrap_or(0);
-        if enabled != 0 {
-            if let Ok(server) = key.get_value::<String, _>("ProxyServer") {
-                let server = server.trim();
-                if !server.is_empty() {
-                    let addr = if server.contains('=') {
-                        server.split(';').find_map(|part| {
-                            let mut kv = part.splitn(2, '=');
-                            let k = kv.next()?.trim().to_ascii_lowercase();
-                            let v = kv.next()?.trim();
-                            if k == "https" || k == "http" {
-                                Some(v.to_string())
-                            } else {
-                                None
-                            }
-                        })
-                    } else {
-                        Some(server.to_string())
-                    };
-                    if let Some(a) = addr {
-                        return Some(if a.contains("://") {
-                            a
-                        } else {
-                            format!("http://{a}")
-                        });
-                    }
-                }
-            }
-        }
-    }
-
-    for var in ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] {
-        if let Ok(val) = std::env::var(var) {
-            let v = val.trim();
-            if !v.is_empty() {
-                return Some(if v.contains("://") {
-                    v.to_string()
-                } else {
-                    format!("http://{v}")
-                });
-            }
-        }
-    }
-    None
-}
-
-#[cfg(not(windows))]
-pub fn detect_windows_system_proxy() -> Option<String> {
-    None
+    proxy::detect_system_proxy()
 }

@@ -11,16 +11,21 @@ export function Sidebar() {
   const busyAction = useAppStore((s) => s.busyAction);
   const batchBackupAll = useAppStore((s) => s.batchBackupAll);
   const syncAll = useAppStore((s) => s.syncAll);
+  const updateStatus = useAppStore((s) => s.updateStatus);
+  const hasUpdateBadge = Boolean(
+    updateStatus?.latestWindows &&
+      (!updateStatus.skipped || updateStatus.phase === "ready_to_install")
+  );
 
   const conflictCount = Object.values(syncBySlug).filter((s) => s.state === "conflict").length;
   const pendingCount = Object.values(syncBySlug).filter(
     (s) => s.state !== "synced" && s.state !== "conflict"
   ).length;
 
-  const renderNavLabel = (label: string, badge?: number, alert?: boolean) => (
+  const renderNavLabel = (label: string, badge?: number, alert?: boolean, dot?: boolean) => (
     <span className="flex w-full items-center justify-between gap-2">
       <span>{label}</span>
-      {badge !== undefined && (
+      {badge !== undefined ? (
         <span
           className={`tabular flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
             alert
@@ -30,7 +35,9 @@ export function Sidebar() {
         >
           {badge}
         </span>
-      )}
+      ) : dot ? (
+        <span className="h-2 w-2 rounded-full bg-rose-500" />
+      ) : null}
     </span>
   );
 
@@ -66,7 +73,7 @@ export function Sidebar() {
             {
               value: "settings",
               icon: <Settings />,
-              label: renderNavLabel("设置"),
+              label: renderNavLabel("设置", undefined, false, hasUpdateBadge),
             },
           ]}
         />
