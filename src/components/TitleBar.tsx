@@ -16,7 +16,7 @@ export function TitleBar() {
   const searchQuery = useAppStore((s) => s.searchQuery);
   const setSearchQuery = useAppStore((s) => s.setSearchQuery);
   const minimizeToTray = useAppStore((s) => s.config?.minimize_to_tray ?? false);
-  const [version, setVersion] = useState("1.1.0");
+  const [version, setVersion] = useState("1.2.0");
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {

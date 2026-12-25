@@ -1,6 +1,18 @@
 import { disable as disableAutostart, enable as enableAutostart } from "@tauri-apps/plugin-autostart";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, Loader2, LogOut, Monitor, Moon, RefreshCw, Sun } from "lucide-react";
+import {
+  Ban,
+  Download,
+  FolderOpen,
+  Globe,
+  Loader2,
+  LogOut,
+  Monitor,
+  Moon,
+  RefreshCw,
+  SlidersHorizontal,
+  Sun,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/liquid-glass/controls/Switch";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
@@ -8,7 +20,7 @@ import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { api } from "../lib/api";
 import { useAppStore } from "../store/useAppStore";
-import type { AppConfig } from "../types";
+import type { AppConfig, ProxyMode } from "../types";
 
 const RETENTION_OPTIONS = [
   { value: "5", label: "5" },
@@ -27,18 +39,38 @@ export function SettingsView() {
   const updateManifest = useAppStore((s) => s.updateManifest);
   const busyAction = useAppStore((s) => s.busyAction);
   const showToast = useAppStore((s) => s.showToast);
+  const updateStatus = useAppStore((s) => s.updateStatus);
+  const setUpdateStatus = useAppStore((s) => s.setUpdateStatus);
+  const setUpdateDialogOpen = useAppStore((s) => s.setUpdateDialogOpen);
+  const setConfig = useAppStore((s) => s.setConfig);
 
   const [deviceName, setDeviceName] = useState("");
+  const [proxyMode, setProxyMode] = useState<ProxyMode>("system");
   const [proxyUrl, setProxyUrl] = useState("");
   const [systemProxy, setSystemProxy] = useState<string | null>(null);
+  const [scanningProxy, setScanningProxy] = useState(false);
   const [sgdbKey, setSgdbKey] = useState("");
-  const [appVersion, setAppVersion] = useState("1.1.0");
+  const [appVersion, setAppVersion] = useState("1.2.0");
 
-  const refreshSystemProxy = () => {
-    api
-      .getSystemProxy()
-      .then(setSystemProxy)
-      .catch(() => setSystemProxy(null));
+  const refreshSystemProxy = async (notify = false) => {
+    setScanningProxy(true);
+    try {
+      const detected = await api.getSystemProxy();
+      setSystemProxy(detected);
+      if (notify) {
+        if (detected) {
+          showToast("success", `已检测到系统代理：${detected}`);
+        } else {
+          showToast("info", "未检测到系统代理（将直连）");
+        }
+      }
+      return detected;
+    } catch {
+      setSystemProxy(null);
+      return null;
+    } finally {
+      setScanningProxy(false);
+    }
   };
 
   useEffect(() => {
@@ -46,13 +78,14 @@ export function SettingsView() {
       .getAppInfo()
       .then((info) => setAppVersion(info.version))
       .catch(() => {});
-    refreshSystemProxy();
+    void refreshSystemProxy(false);
   }, []);
 
   useEffect(() => {
     if (config) {
       setDeviceName(config.device_name);
-      setProxyUrl(config.manual_proxy_url ?? "");
+      setProxyMode(config.proxy?.mode ?? "system");
+      setProxyUrl(config.proxy?.url ?? "");
       setSgdbKey(config.steamgriddb_api_key ?? "");
     }
   }, [config]);
@@ -92,6 +125,47 @@ export function SettingsView() {
       await api.githubDisconnect();
       await refreshGitHub();
       showToast("info", "已断开 GitHub 连接");
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleSaveProxy = async (nextMode: ProxyMode, nextUrl: string, notify = false) => {
+    if (nextMode === "custom" && !nextUrl.trim()) {
+      showToast("error", "请输入代理地址，或切换为系统代理 / 直连");
+      return;
+    }
+    try {
+      await saveConfig({
+        ...config,
+        proxy: { mode: nextMode, url: nextUrl.trim() },
+      });
+      if (notify) showToast("success", "网络代理已保存");
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    try {
+      const st = await api.checkAppUpdate();
+      setUpdateStatus(st);
+      if (st.phase === "available" || st.phase === "ready_to_install") {
+        setUpdateDialogOpen(true);
+      } else if (st.phase === "up_to_date") {
+        showToast("info", `当前已是最新版本 V${st.currentVersion}`);
+      } else if (st.phase === "error") {
+        showToast("error", st.error ?? "检查更新失败");
+      }
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleToggleAutoCheck = async (checked: boolean) => {
+    try {
+      const updated = await api.saveUpdateSettings(checked);
+      setConfig(updated);
     } catch (e) {
       showToast("error", String(e));
     }
@@ -245,66 +319,95 @@ export function SettingsView() {
             网络、封面与规则库
           </div>
           <div className="glass-card divide-y divide-[var(--glass-border)] rounded-2xl">
-            <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-[14px]">自动读取 Windows 系统代理</span>
-              <Switch
-                size="sm"
-                color="#30D158"
-                label=""
-                checked={config.use_system_proxy}
-                onChange={(v) => {
-                  void patchConfig({ use_system_proxy: v });
-                  if (v) refreshSystemProxy();
-                }}
-              />
-            </div>
+            <div className="space-y-2.5 px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[14px]">网络代理</span>
+                <GlassTabs<ProxyMode>
+                  aria-label="网络代理模式"
+                  size="sm"
+                  value={proxyMode}
+                  onValueChange={(next) => {
+                    setProxyMode(next);
+                    if (next === "custom") {
+                      const seed = proxyUrl.trim() || systemProxy || "";
+                      setProxyUrl(seed);
+                      if (seed) {
+                        void handleSaveProxy("custom", seed, false);
+                      }
+                    } else {
+                      void handleSaveProxy(next, proxyUrl, false);
+                      if (next === "system") void refreshSystemProxy(false);
+                    }
+                  }}
+                  highlightClassName="bg-white dark:bg-[#232A38]"
+                  options={[
+                    { value: "system", label: "系统代理", icon: <Globe /> },
+                    { value: "custom", label: "自定义", icon: <SlidersHorizontal /> },
+                    { value: "direct", label: "直连", icon: <Ban /> },
+                  ]}
+                />
+              </div>
 
-            {config.use_system_proxy ? (
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <span className="shrink-0 text-[14px]">读取到的系统代理</span>
+              {proxyMode !== "direct" && (
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`tabular rounded-lg px-2.5 py-1 text-[12px] font-medium ${
-                      systemProxy
-                        ? "bg-[var(--success)]/12 text-[var(--success)]"
-                        : "bg-[var(--glass-input)] text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {systemProxy ?? "未检测到系统代理（当前直连）"}
-                  </span>
+                  <GlassInput
+                    size="sm"
+                    clearable={false}
+                    value={proxyMode === "system" ? (systemProxy ?? "") : proxyUrl}
+                    onValueChange={(next) => {
+                      if (proxyMode === "system") {
+                        setProxyMode("custom");
+                      }
+                      setProxyUrl(next);
+                    }}
+                    onBlur={() => {
+                      if (proxyMode === "custom" && proxyUrl.trim()) {
+                        void handleSaveProxy("custom", proxyUrl, false);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && proxyMode === "custom") {
+                        void handleSaveProxy("custom", proxyUrl, true);
+                      }
+                    }}
+                    placeholder={
+                      proxyMode === "system"
+                        ? "未检测到系统代理（可直接输入覆盖）"
+                        : "http://127.0.0.1:7897 或 socks5://127.0.0.1:7897"
+                    }
+                    aria-label="网络代理地址"
+                    className="w-full min-w-0 flex-1"
+                    inputClassName="font-mono"
+                  />
+                  {proxyMode === "custom" && (
+                    <GlassButton
+                      size="sm"
+                      material="tinted"
+                      onClick={() => void handleSaveProxy("custom", proxyUrl, true)}
+                      className="shrink-0 bg-[#007AFF] text-white dark:bg-[#0A84FF]"
+                    >
+                      保存
+                    </GlassButton>
+                  )}
                   <GlassButton
                     size="sm"
                     material="clear"
-                    onClick={refreshSystemProxy}
-                    icon={<RefreshCw />}
-                    title="重新检测系统代理"
-                    aria-label="重新检测系统代理"
-                  />
+                    disabled={scanningProxy}
+                    onClick={async () => {
+                      const detected = await refreshSystemProxy(true);
+                      if (detected && proxyMode === "custom" && !proxyUrl.trim()) {
+                        setProxyUrl(detected);
+                      }
+                    }}
+                    icon={<RefreshCw className={scanningProxy ? "animate-spin" : ""} />}
+                    iconPosition="start"
+                    className="shrink-0"
+                  >
+                    扫描系统代理
+                  </GlassButton>
                 </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <span className="shrink-0 text-[14px]">手动代理地址</span>
-                <GlassInput
-                  size="sm"
-                  value={proxyUrl}
-                  onValueChange={setProxyUrl}
-                  onBlur={() =>
-                    void patchConfig({ manual_proxy_url: proxyUrl.trim() || null })
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      void patchConfig({ manual_proxy_url: proxyUrl.trim() || null });
-                      showToast("success", "手动代理已保存");
-                    }
-                  }}
-                  placeholder="http://127.0.0.1:7897"
-                  clearLabel="清空代理地址"
-                  aria-label="手动代理地址"
-                  className="w-60"
-                />
-              </div>
-            )}
+              )}
+            </div>
 
             <div className="flex items-center justify-between gap-4 px-4 py-3">
               <span className="shrink-0 text-[14px]">SteamGridDB Key（可选）</span>
@@ -373,17 +476,86 @@ export function SettingsView() {
           </div>
         </section>
 
-        {/* About */}
+        {/* About & Update */}
         <section>
           <div className="mb-2 px-1 text-[12px] font-medium text-[var(--text-secondary)]">
-            关于
+            关于与软件更新
           </div>
-          <div className="glass-card rounded-2xl">
+          <div className="glass-card divide-y divide-[var(--glass-border)] rounded-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px]">当前版本</span>
+                <span className="tabular rounded-full bg-[var(--glass-input)] px-3 py-0.5 font-mono text-[12px] font-medium text-[var(--text-secondary)]">
+                  V{appVersion}
+                </span>
+                {updateStatus?.latestWindows ? (
+                  <button
+                    type="button"
+                    onClick={() => setUpdateDialogOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#007AFF]/14 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#007AFF] transition-colors hover:bg-[#007AFF]/22 dark:bg-[#0A84FF]/20 dark:text-[#60A5FA]"
+                  >
+                    {updateStatus.phase === "downloading"
+                      ? `下载中 ${updateStatus.percent}%`
+                      : updateStatus.phase === "verifying"
+                        ? "校验中…"
+                        : updateStatus.phase === "ready_to_install"
+                          ? `待重启更新 V${updateStatus.latestWindows.version}`
+                          : `发现新版 V${updateStatus.latestWindows.version}`}
+                  </button>
+                ) : updateStatus?.phase === "up_to_date" && !updateStatus.error ? (
+                  <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                    已是最新
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2">
+                {updateStatus?.latestWindows &&
+                (!updateStatus.skipped ||
+                  updateStatus.phase === "downloading" ||
+                  updateStatus.phase === "verifying" ||
+                  updateStatus.phase === "ready_to_install") ? (
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
+                    onClick={() => setUpdateDialogOpen(true)}
+                    icon={<Download />}
+                    iconPosition="start"
+                    className="bg-[#007AFF] text-white dark:bg-[#0A84FF]"
+                  >
+                    {updateStatus.phase === "downloading"
+                      ? `下载中 ${updateStatus.percent}%`
+                      : updateStatus.phase === "ready_to_install"
+                        ? "重启并更新"
+                        : `升级至 V${updateStatus.latestWindows.version}`}
+                  </GlassButton>
+                ) : (
+                  <GlassButton
+                    size="sm"
+                    material="clear"
+                    disabled={updateStatus?.phase === "checking"}
+                    onClick={() => void handleCheckUpdate()}
+                    icon={
+                      <RefreshCw
+                        className={updateStatus?.phase === "checking" ? "animate-spin" : ""}
+                      />
+                    }
+                    iconPosition="start"
+                  >
+                    {updateStatus?.phase === "checking" ? "检查中..." : "检查更新"}
+                  </GlassButton>
+                )}
+              </div>
+            </div>
+
             <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-[14px]">当前版本</span>
-              <span className="tabular rounded-full bg-[var(--glass-input)] px-3 py-0.5 text-[12px] font-medium text-[var(--text-secondary)]">
-                V{appVersion}
-              </span>
+              <span className="text-[14px]">启动时自动检查更新</span>
+              <Switch
+                size="sm"
+                color="#007AFF"
+                label=""
+                checked={config.update?.autoCheck ?? true}
+                onChange={(v) => void handleToggleAutoCheck(v)}
+              />
             </div>
           </div>
         </section>

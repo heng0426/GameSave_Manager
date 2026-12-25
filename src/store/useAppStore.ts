@@ -3,6 +3,7 @@ import { toast } from "@/components/liquid-glass/glass-toast";
 import { api } from "../lib/api";
 import type {
   AppConfig,
+  AppUpdateStatus,
   ConflictResolution,
   CoverAssets,
   CustomGameInput,
@@ -26,6 +27,8 @@ interface AppStore {
   syncBySlug: Record<string, GameSyncSummary>;
   coversBySlug: Record<string, CoverAssets>;
   githubStatus: GitHubStatus | null;
+  updateStatus: AppUpdateStatus | null;
+  updateDialogOpen: boolean;
 
   activeTab: NavTab;
   searchQuery: string;
@@ -43,6 +46,9 @@ interface AppStore {
   selectGame: (slug: string | null) => void;
   setConflictTarget: (item: GameSyncSummary | null) => void;
   setShowAddCustomModal: (open: boolean) => void;
+  setUpdateStatus: (status: AppUpdateStatus | null) => void;
+  setUpdateDialogOpen: (open: boolean) => void;
+  setConfig: (cfg: AppConfig) => void;
   showToast: (kind: ToastKind, message: string) => void;
 
   bootstrap: () => Promise<void>;
@@ -91,6 +97,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   syncBySlug: {},
   coversBySlug: {},
   githubStatus: null,
+  updateStatus: null,
+  updateDialogOpen: false,
 
   activeTab: "library",
   searchQuery: "",
@@ -108,6 +116,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
   selectGame: (selectedGameSlug) => set({ selectedGameSlug }),
   setConflictTarget: (conflictTarget) => set({ conflictTarget }),
   setShowAddCustomModal: (showAddCustomModal) => set({ showAddCustomModal }),
+  setUpdateStatus: (updateStatus) => set({ updateStatus }),
+  setUpdateDialogOpen: (updateDialogOpen) => set({ updateDialogOpen }),
+  setConfig: (config) => set({ config }),
 
   showToast: (kind, message) => {
     if (kind === "success") {
