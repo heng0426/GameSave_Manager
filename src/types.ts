@@ -108,6 +108,8 @@ export interface AppUpdateStatus {
   postUpdateNotice: string | null;
 }
 
+export type UiStyle = "heroui" | "glass";
+
 export interface AppConfig {
   vault_path: string;
   vault_initialized: boolean;
@@ -116,6 +118,7 @@ export interface AppConfig {
   proxy: ProxyConfig;
   update: UpdateConfig;
   theme: "system" | "light" | "dark";
+  ui_style?: UiStyle;
   auto_backup_on_exit: boolean;
   auto_push_on_backup: boolean;
   minimize_to_tray: boolean;

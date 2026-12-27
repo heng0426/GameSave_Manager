@@ -5,12 +5,14 @@ import {
   Download,
   FolderOpen,
   Globe,
+  Layers,
   Loader2,
   LogOut,
   Monitor,
   Moon,
   RefreshCw,
   SlidersHorizontal,
+  Sparkles,
   Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -20,7 +22,7 @@ import { GlassInput } from "@/components/liquid-glass/glass-input";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { api } from "../lib/api";
 import { useAppStore } from "../store/useAppStore";
-import type { AppConfig, ProxyMode } from "../types";
+import type { AppConfig, ProxyMode, UiStyle } from "../types";
 
 const RETENTION_OPTIONS = [
   { value: "5", label: "5" },
@@ -43,6 +45,8 @@ export function SettingsView() {
   const setUpdateStatus = useAppStore((s) => s.setUpdateStatus);
   const setUpdateDialogOpen = useAppStore((s) => s.setUpdateDialogOpen);
   const setConfig = useAppStore((s) => s.setConfig);
+  const uiStyle = useAppStore((s) => s.uiStyle);
+  const setUiStyle = useAppStore((s) => s.setUiStyle);
 
   const [deviceName, setDeviceName] = useState("");
   const [proxyMode, setProxyMode] = useState<ProxyMode>("system");
@@ -50,7 +54,7 @@ export function SettingsView() {
   const [systemProxy, setSystemProxy] = useState<string | null>(null);
   const [scanningProxy, setScanningProxy] = useState(false);
   const [sgdbKey, setSgdbKey] = useState("");
-  const [appVersion, setAppVersion] = useState("1.2.0");
+  const [appVersion, setAppVersion] = useState("1.3.0");
 
   const refreshSystemProxy = async (notify = false) => {
     setScanningProxy(true);
@@ -180,6 +184,21 @@ export function SettingsView() {
             外观与设备
           </div>
           <div className="glass-card divide-y divide-[var(--glass-border)] rounded-2xl">
+            <div className="flex items-center justify-between px-4 py-3">
+              <span className="text-[14px]">界面风格</span>
+              <GlassTabs<UiStyle>
+                aria-label="界面风格"
+                size="sm"
+                value={uiStyle}
+                onValueChange={(style) => void setUiStyle(style)}
+                highlightClassName="bg-white dark:bg-[#232A38]"
+                options={[
+                  { value: "heroui", label: "HeroUI", icon: <Sparkles /> },
+                  { value: "glass", label: "液态玻璃", icon: <Layers /> },
+                ]}
+              />
+            </div>
+
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-[14px]">主题模式</span>
               <GlassTabs<"system" | "light" | "dark">

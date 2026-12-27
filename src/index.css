@@ -1,8 +1,57 @@
-@import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+@layer ui-sdk;
+@import "@heroui/styles";
+@import "./components/liquid-glass/liquid-glass.css";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
-:root,
-:root[data-theme="light"] {
+/* ============================================================================
+   HeroUI v3 Precision Console UI Tokens (default, scoped to data-ui-style="heroui")
+   ============================================================================ */
+[data-ui-style="heroui"] {
+  --background: oklch(0.958 0.004 265);
+  --surface: oklch(1 0 0);
+  --surface-secondary: oklch(0.952 0.005 265);
+  --surface-tertiary: oklch(0.928 0.006 265);
+  --default: oklch(0.925 0.005 265);
+  --default-hover: oklch(0.89 0.007 265);
+  --fill: oklch(0.956 0.005 265);
+  --fill-hover: oklch(0.932 0.006 265);
+  --accent: oklch(0.575 0.205 256);
+  --border: oklch(0.885 0.006 265);
+  --separator: oklch(0.905 0.006 265);
+  --field-border-width: 1px;
+  --field-border: oklch(0.875 0.007 265);
+  --field-border-hover: oklch(0.78 0.012 265);
+  --field-border-focus: var(--accent);
+  --surface-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+  --tooltip-delay: 350ms;
+  --tooltip-close-delay: 140ms;
+}
+
+.dark[data-ui-style="heroui"],
+[data-ui-style="heroui"].dark {
+  --background: oklch(0.135 0.007 265);
+  --surface: oklch(0.188 0.009 265);
+  --surface-secondary: oklch(0.232 0.01 265);
+  --surface-tertiary: oklch(0.272 0.011 265);
+  --overlay: oklch(0.21 0.01 265);
+  --default: oklch(0.268 0.011 265);
+  --default-hover: oklch(0.312 0.012 265);
+  --fill: oklch(0.238 0.01 265);
+  --fill-hover: oklch(0.272 0.011 265);
+  --accent: oklch(0.675 0.182 256);
+  --border: oklch(0.285 0.011 265);
+  --separator: oklch(0.255 0.01 265);
+  --field-border-width: 1px;
+  --field-border: oklch(0.315 0.012 265);
+  --field-border-hover: oklch(0.41 0.014 265);
+  --field-border-focus: var(--accent);
+  --surface-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 2px 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* ============================================================================
+   Preserved Classic Liquid Glass Theme Tokens (strictly isolated)
+   ============================================================================ */
+[data-ui-style="glass"] {
   color-scheme: light;
   --glass-bg: linear-gradient(
     145deg,
@@ -29,36 +78,7 @@
   --danger: #e53935;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --glass-bg: linear-gradient(
-      145deg,
-      rgba(18, 19, 25, 0.88) 0%,
-      rgba(22, 24, 32, 0.86) 100%
-    );
-    --glass-sidebar: rgba(24, 26, 34, 0.72);
-    --glass-card: rgba(34, 36, 46, 0.74);
-    --glass-elevated: rgba(40, 42, 54, 0.94);
-    --glass-input: rgba(255, 255, 255, 0.09);
-    --glass-hover: rgba(255, 255, 255, 0.08);
-    --glass-border: rgba(255, 255, 255, 0.1);
-    --glass-highlight: rgba(255, 255, 255, 0.08);
-    --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
-    --glass-elevated-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-    --text-primary: #f5f5f7;
-    --text-secondary: #98989f;
-    --accent: #0a84ff;
-    --accent-hover: #409cff;
-    --accent-glow: rgba(10, 132, 255, 0.28);
-    --success: #30d158;
-    --warning: #ff9f0a;
-    --danger: #ff453a;
-  }
-}
-
-:root.dark,
-:root[data-theme="dark"] {
+[data-ui-style="glass"].dark {
   color-scheme: dark;
   --glass-bg: linear-gradient(
     145deg,
@@ -90,16 +110,75 @@ body,
   height: 100%;
   width: 100%;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+  padding: 0;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-ui-style="heroui"] body,
+[data-ui-style="heroui"] #root {
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+}
+
+[data-ui-style="glass"] body,
+[data-ui-style="glass"] #root {
   color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
   font-feature-settings: "tnum" 1;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+input:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+button:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
-.app-ambient-bg {
+/* ============================================================================
+   HeroUI Desktop Refinements
+   ============================================================================ */
+@layer components {
+  [data-ui-style="heroui"] .chip--sm {
+    padding-inline: 0.5rem;
+  }
+}
+
+[data-ui-style="heroui"] .card {
+  border-radius: 1rem;
+}
+
+[data-ui-style="heroui"] .tabs__tab {
+  white-space: nowrap;
+}
+
+[data-ui-style="heroui"] .button--secondary,
+[data-ui-style="heroui"] .button--tertiary {
+  --button-fg: var(--foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 75%, transparent);
+}
+
+[data-ui-style="heroui"] .select__trigger--secondary,
+[data-ui-style="heroui"] .search-field--secondary .search-field__group {
+  border: 1px solid var(--field-border);
+}
+
+[data-ui-style="heroui"] .switch__control:not([data-selected="true"]) {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 90%, transparent);
+}
+
+/* ============================================================================
+   Preserved Liquid Glass Surfaces
+   ============================================================================ */
+[data-ui-style="glass"] .app-ambient-bg {
   background-color: #eef2f7;
   background-image:
     radial-gradient(60% 45% at 12% 0%, rgba(0, 122, 255, 0.12) 0%, transparent 70%),
@@ -107,7 +186,7 @@ body,
     radial-gradient(55% 45% at 50% 100%, rgba(52, 199, 89, 0.07) 0%, transparent 72%);
 }
 
-.dark .app-ambient-bg {
+[data-ui-style="glass"].dark .app-ambient-bg {
   background-color: #0b0e14;
   background-image:
     radial-gradient(60% 45% at 12% 0%, rgba(10, 132, 255, 0.2) 0%, transparent 70%),
@@ -115,34 +194,54 @@ body,
     radial-gradient(55% 45% at 50% 100%, rgba(48, 209, 88, 0.09) 0%, transparent 72%);
 }
 
-.glass-sidebar {
+[data-ui-style="glass"] .glass-sidebar {
   background: var(--glass-sidebar);
   border-right: 1px solid var(--glass-border);
 }
 
-.glass-card {
+[data-ui-style="glass"] .glass-card {
   background: var(--glass-card);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
 }
 
-.glass-elevated {
+[data-ui-style="glass"] .glass-elevated {
   background: var(--glass-elevated);
   backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-elevated-shadow);
 }
 
+/* ============================================================================
+   Scrollbars & Stability
+   ============================================================================ */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.26);
+  background: color-mix(in oklab, var(--muted, rgba(128, 128, 128, 0.8)) 32%, transparent);
   border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--muted, rgba(128, 128, 128, 0.8)) 56%, transparent);
 }
 
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+.scroll-stable {
+  scrollbar-gutter: stable;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

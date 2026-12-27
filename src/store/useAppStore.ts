@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { toast } from "@/components/liquid-glass/glass-toast";
 import { api } from "../lib/api";
+import { notify, readStoredUiStyle, setDocumentUiStyle } from "../lib/notify";
 import type {
   AppConfig,
   AppUpdateStatus,
@@ -12,6 +12,7 @@ import type {
   GitHubStatus,
   ManifestStats,
   SnapshotMeta,
+  UiStyle,
 } from "../types";
 
 export type NavTab = "library" | "sync" | "settings";
@@ -31,6 +32,7 @@ interface AppStore {
   updateDialogOpen: boolean;
 
   activeTab: NavTab;
+  uiStyle: UiStyle;
   searchQuery: string;
   sourceFilter: string;
   selectedGameSlug: string | null;
@@ -41,6 +43,7 @@ interface AppStore {
   busyAction: string | null;
 
   setActiveTab: (tab: NavTab) => void;
+  setUiStyle: (style: UiStyle) => Promise<void>;
   setSearchQuery: (q: string) => void;
   setSourceFilter: (f: string) => void;
   selectGame: (slug: string | null) => void;
@@ -101,6 +104,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   updateDialogOpen: false,
 
   activeTab: "library",
+  uiStyle: readStoredUiStyle(),
   searchQuery: "",
   sourceFilter: "all",
   selectedGameSlug: null,
@@ -111,6 +115,29 @@ export const useAppStore = create<AppStore>((set, get) => ({
   busyAction: null,
 
   setActiveTab: (activeTab) => set({ activeTab }),
+  setUiStyle: async (nextStyle) => {
+    const normalized: UiStyle = nextStyle === "glass" ? "glass" : "heroui";
+    setDocumentUiStyle(normalized);
+    set((s) => ({
+      uiStyle: normalized,
+      selectedGameSlug: normalized === "glass" ? null : s.selectedGameSlug,
+    }));
+    const cfg = get().config;
+    if (cfg) {
+      try {
+        const saved = await api.saveConfig({ ...cfg, ui_style: normalized });
+        set({ config: saved });
+      } catch (e) {
+        notify.error(String(e));
+        return;
+      }
+    }
+    notify.success(
+      normalized === "heroui"
+        ? "已切换为 HeroUI 现代控制台"
+        : "已切换为液态玻璃（经典版）"
+    );
+  },
   setSearchQuery: (searchQuery) => set({ searchQuery }),
   setSourceFilter: (sourceFilter) => set({ sourceFilter }),
   selectGame: (selectedGameSlug) => set({ selectedGameSlug }),
@@ -122,18 +149,20 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   showToast: (kind, message) => {
     if (kind === "success") {
-      toast.success(message);
+      notify.success(message);
     } else if (kind === "error") {
-      toast.error(message);
+      notify.error(message);
     } else {
-      toast.info(message);
+      notify.info(message);
     }
   },
 
   bootstrap: async () => {
     try {
       const cfg = await api.getConfig();
-      set({ config: cfg });
+      const nextStyle: UiStyle = cfg.ui_style === "glass" ? "glass" : "heroui";
+      setDocumentUiStyle(nextStyle);
+      set({ config: cfg, uiStyle: nextStyle });
       await Promise.all([get().rescan(), get().refreshSnapshots(), get().refreshGitHub()]);
     } catch (e) {
       get().showToast("error", String(e));

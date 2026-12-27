@@ -118,6 +118,11 @@ fn save_app_config(
     } else {
         new_config.proxy.url = new_config.proxy.url.trim().to_string();
     }
+    new_config.ui_style = if new_config.ui_style == "glass" {
+        "glass".to_string()
+    } else {
+        "heroui".to_string()
+    };
     save_config(&new_config)?;
     *state.config.write().unwrap() = new_config.clone();
     Ok(new_config)
