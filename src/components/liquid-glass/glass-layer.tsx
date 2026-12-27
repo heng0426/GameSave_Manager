@@ -497,13 +497,10 @@ export function followGlass(root: Element) {
   })
 }
 
-/** Injects GLASS_CSS once (React 19 hoists and dedupes `<style href precedence>`). */
+/** CSS is loaded statically via `liquid-glass.css` in `index.css` after `@heroui/styles`
+ *  so React 19 `<style precedence>` never hoists `@layer components` ahead of Tailwind `@layer base`. */
 export function GlassStyles() {
-  return (
-    <style href="liquid-glass" precedence="default">
-      {GLASS_CSS}
-    </style>
-  )
+  return null
 }
 
 export function GlassLayer({

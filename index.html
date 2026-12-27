@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GameSave Manager</title>
+    <script>
+      try {
+        var t = localStorage.getItem("gamesave_theme") || "system";
+        var isDark =
+          t === "dark" ||
+          (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        var root = document.documentElement;
+        root.classList.toggle("dark", isDark);
+        root.classList.toggle("light", !isDark);
+        root.setAttribute("data-theme", isDark ? "dark" : "light");
+        root.style.colorScheme = isDark ? "dark" : "light";
+        var s = localStorage.getItem("gamesave_ui_style");
+        root.setAttribute("data-ui-style", s === "glass" ? "glass" : "heroui");
+      } catch (e) {}
+    </script>
   </head>
   <body class="select-none overflow-hidden bg-transparent antialiased">
     <div id="root"></div>

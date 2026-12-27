@@ -5,6 +5,10 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+fn default_ui_style() -> String {
+    "heroui".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
     pub vault_path: String,
@@ -16,6 +20,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub update: UpdateConfig,
     pub theme: String, // "system" | "light" | "dark"
+    #[serde(default = "default_ui_style")]
+    pub ui_style: String, // "heroui" | "glass"
     pub auto_backup_on_exit: bool,
     pub auto_push_on_backup: bool,
     pub minimize_to_tray: bool,
@@ -40,6 +46,7 @@ impl Default for AppConfig {
             proxy: ProxyConfig::default(),
             update: UpdateConfig::default(),
             theme: "system".to_string(),
+            ui_style: default_ui_style(),
             auto_backup_on_exit: true,
             auto_push_on_backup: false,
             minimize_to_tray: true,
