@@ -12,7 +12,7 @@ import {
   Plus,
   RefreshCw,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Button,
@@ -66,6 +66,13 @@ export function HeroSyncView() {
   const [connecting, setConnecting] = useState(false);
   const [creatingRepo, setCreatingRepo] = useState(false);
   const [filter, setFilter] = useState<SyncFilter>("all");
+  const [avatarLoaded, setAvatarLoaded] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarLoaded(false);
+    setAvatarFailed(false);
+  }, [githubStatus?.avatar_url]);
 
   const summaries = useMemo(() => Object.values(syncBySlug), [syncBySlug]);
 
@@ -246,9 +253,9 @@ export function HeroSyncView() {
     <div className="grid grid-cols-12 items-start gap-5">
       {/* Left 7 cols: Game Sync Matrix */}
       <Card className="col-span-7 p-5">
-        <Card.Header className="min-h-8 flex-row items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <Card.Title className="truncate text-[15px]">游戏同步队列</Card.Title>
+        <Card.Header className="min-h-8 flex-row items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <Card.Title className="whitespace-nowrap text-[15px]">同步队列</Card.Title>
             <Chip
               size="sm"
               variant="soft"
@@ -275,11 +282,11 @@ export function HeroSyncView() {
                   <Tabs.Indicator />
                 </Tabs.Tab>
                 <Tabs.Tab id="attention" className="h-7 px-2.5 text-xs">
-                  需处理 ({counts.pending + counts.conflict})
+                  待处理{counts.pending + counts.conflict > 0 ? ` (${counts.pending + counts.conflict})` : ""}
                   <Tabs.Indicator />
                 </Tabs.Tab>
                 <Tabs.Tab id="synced" className="h-7 px-2.5 text-xs">
-                  已同步 ({counts.synced})
+                  已同步
                   <Tabs.Indicator />
                 </Tabs.Tab>
               </Tabs.List>
@@ -414,17 +421,20 @@ export function HeroSyncView() {
         <Card className="p-5">
           <Card.Header className="min-h-8 flex-row items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
-              {githubStatus.avatar_url ? (
-                <img
-                  src={githubStatus.avatar_url}
-                  alt={githubStatus.username ?? ""}
-                  className="size-8 shrink-0 rounded-full ring-1 ring-border"
-                />
-              ) : (
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                  <Cloud className="size-4" />
-                </div>
-              )}
+              <div className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-soft text-accent ring-1 ring-border/70">
+                <Github className="size-4" />
+                {githubStatus.avatar_url && !avatarFailed && (
+                  <img
+                    src={githubStatus.avatar_url}
+                    alt={githubStatus.username ?? ""}
+                    onLoad={() => setAvatarLoaded(true)}
+                    onError={() => setAvatarFailed(true)}
+                    className={`absolute inset-0 size-full object-cover transition-opacity duration-150 ${
+                      avatarLoaded ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                )}
+              </div>
               <div className="min-w-0">
                 <div className="truncate font-mono text-[13px] font-semibold text-foreground">
                   {repoFullName}
@@ -529,13 +539,19 @@ export function HeroSyncView() {
             </Button>
           </Card.Header>
           <Card.Content className="space-y-2 pt-2">
-            <Surface variant="secondary" className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs">
-              <span className="font-medium text-foreground">常规快照 (≤ 5 MB)</span>
-              <span className="font-mono text-muted">Git Contents / Blob</span>
+            <Surface
+              variant="secondary"
+              className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs whitespace-nowrap"
+            >
+              <span className="font-medium text-foreground">≤ 5 MB 常规快照</span>
+              <span className="font-mono text-muted">Git Blob</span>
             </Surface>
-            <Surface variant="secondary" className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs">
-              <span className="font-medium text-foreground">3A 大存档 (&gt; 5 MB)</span>
-              <span className="font-mono text-muted">Releases 原生二进制</span>
+            <Surface
+              variant="secondary"
+              className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs whitespace-nowrap"
+            >
+              <span className="font-medium text-foreground">&gt; 5 MB 3A 大档</span>
+              <span className="font-mono text-muted">Releases 二进制</span>
             </Surface>
           </Card.Content>
         </Card>

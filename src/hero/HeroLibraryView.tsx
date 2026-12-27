@@ -495,8 +495,8 @@ export function HeroLibraryView() {
           <>
             {/* Card 1: Game Command Header */}
             <Card className="shrink-0 p-5">
-              <div className="flex items-start gap-4">
-                <div className="h-[104px] w-[76px] shrink-0 overflow-hidden rounded-xl bg-surface-secondary ring-1 ring-border">
+              <div className="flex items-center gap-3.5">
+                <div className="h-[78px] w-[58px] shrink-0 overflow-hidden rounded-xl bg-surface-secondary ring-1 ring-border">
                   {activeCover ? (
                     <img
                       src={activeCover}
@@ -510,19 +510,19 @@ export function HeroLibraryView() {
                         activeGame.slug
                       )}`}
                     >
-                      <span className="text-lg font-bold text-white/60">
+                      <span className="text-base font-bold text-white/60">
                         {activeGame.name.slice(0, 2).toUpperCase()}
                       </span>
                     </div>
                   )}
                 </div>
 
-                <div className="min-w-0 flex-1 space-y-3">
+                <div className="min-w-0 flex-1 space-y-2.5">
                   {/* Title + Badges + Custom Delete */}
-                  <div className="flex min-h-8 items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
+                  <div className="flex min-h-7 items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden">
                       <Tooltip>
-                        <Tooltip.Trigger className="min-w-0 truncate text-[16px] font-semibold tracking-[-0.015em] text-foreground">
+                        <Tooltip.Trigger className="min-w-0 truncate text-[15.5px] font-semibold tracking-[-0.015em] text-foreground">
                           {activeGame.name}
                         </Tooltip.Trigger>
                         <Tooltip.Content>{activeGame.name}</Tooltip.Content>
@@ -540,64 +540,50 @@ export function HeroLibraryView() {
                       })()}
                     </div>
 
-                    {activeGame.custom && (
-                      <Tooltip>
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="danger-soft"
-                          aria-label="移除自定义游戏"
-                          onPress={() => void removeCustomGame(activeGame.id)}
-                          className="shrink-0 [&_svg]:size-3.5"
-                        >
-                          <Trash2 />
-                        </Button>
-                        <Tooltip.Content>移除自定义游戏</Tooltip.Content>
-                      </Tooltip>
-                    )}
+                    <div className="flex shrink-0 items-center gap-1">
+                      {saveFolders.length > 0 && (
+                        <Tooltip>
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="ghost"
+                            aria-label="打开存档目录"
+                            onPress={() => void openSaveFolder(saveFolders[0])}
+                            className="size-7 min-w-7 text-muted hover:text-foreground [&_svg]:size-3.5"
+                          >
+                            <FolderOpen />
+                          </Button>
+                          <Tooltip.Content>打开存档文件夹</Tooltip.Content>
+                        </Tooltip>
+                      )}
+
+                      {activeGame.custom && (
+                        <Tooltip>
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="danger-soft"
+                            aria-label="移除自定义游戏"
+                            onPress={() => void removeCustomGame(activeGame.id)}
+                            className="size-7 min-w-7 [&_svg]:size-3.5"
+                          >
+                            <Trash2 />
+                          </Button>
+                          <Tooltip.Content>移除自定义游戏</Tooltip.Content>
+                        </Tooltip>
+                      )}
+                    </div>
                   </div>
 
-                  {/* 3-Up Telemetry Strip */}
-                  <div className="grid grid-cols-3 gap-2">
-                    <Surface variant="secondary" className="rounded-xl px-3 py-2">
-                      <div className="text-[11px] text-muted">本地存档</div>
-                      <div className="mt-0.5 truncate font-mono text-[13px] font-semibold text-foreground tabular-nums">
-                        {formatBytes(activeGame.total_bytes)}
-                        <span className="ml-1.5 text-[11px] font-normal text-muted">
-                          {activeGame.file_count} 项
-                        </span>
-                      </div>
-                    </Surface>
-
-                    <Surface variant="secondary" className="rounded-xl px-3 py-2">
-                      <div className="text-[11px] text-muted">最近变动</div>
-                      <div className="mt-0.5 truncate font-mono text-[13px] font-semibold text-foreground tabular-nums">
-                        {formatRelativeTime(activeGame.last_modified)}
-                      </div>
-                    </Surface>
-
-                    <Surface variant="secondary" className="rounded-xl px-3 py-2">
-                      <div className="text-[11px] text-muted">时光机节点</div>
-                      <div className="mt-0.5 truncate font-mono text-[13px] font-semibold text-foreground tabular-nums">
-                        {localSnaps.length} 本地
-                        {starredCount > 0 && (
-                          <span className="ml-1.5 text-[11px] font-normal text-warning">
-                            ★{starredCount}
-                          </span>
-                        )}
-                      </div>
-                    </Surface>
-                  </div>
-
-                  {/* Action Bar */}
-                  <div className="flex flex-wrap items-center gap-2">
+                  {/* Single-Row Command Bar (no-wrap even at 940px) */}
+                  <div className="flex flex-nowrap items-center gap-2">
                     <Button
                       size="sm"
                       variant="primary"
                       isPending={isBackingUpActive}
                       isDisabled={busyAction !== null && !isBackingUpActive}
                       onPress={() => void handleBackupActive()}
-                      className="[&_svg]:size-3.5"
+                      className="shrink-0 [&_svg]:size-3.5"
                     >
                       <Archive />
                       {isBackingUpActive ? "备份中..." : "立即备份"}
@@ -610,7 +596,7 @@ export function HeroLibraryView() {
                       onPress={() =>
                         latestLocal && void restoreSnapshot(activeGame.slug, latestLocal.id)
                       }
-                      className="[&_svg]:size-3.5"
+                      className="shrink-0 [&_svg]:size-3.5"
                     >
                       <RotateCcw />
                       恢复最新
@@ -620,29 +606,45 @@ export function HeroLibraryView() {
                       size="sm"
                       variant="tertiary"
                       onPress={() => setShowNoteInput((v) => !v)}
-                      className="[&_svg]:size-3.5"
+                      className="shrink-0 [&_svg]:size-3.5"
                     >
                       <Pencil />
-                      {showNoteInput ? "收起备注" : "带备注备份"}
+                      {showNoteInput ? "收起" : "备注"}
                     </Button>
-
-                    {saveFolders.length > 0 && (
-                      <Tooltip>
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="ghost"
-                          aria-label="打开存档目录"
-                          onPress={() => void openSaveFolder(saveFolders[0])}
-                          className="ml-auto text-muted hover:text-foreground [&_svg]:size-3.5"
-                        >
-                          <FolderOpen />
-                        </Button>
-                        <Tooltip.Content>打开存档文件夹</Tooltip.Content>
-                      </Tooltip>
-                    )}
                   </div>
                 </div>
+              </div>
+
+              {/* Full-Width 3-Up Telemetry Strip (never truncates at 940px) */}
+              <div className="mt-3.5 grid grid-cols-3 gap-2">
+                <Surface variant="secondary" className="rounded-xl px-2.5 py-2">
+                  <div className="text-[11px] text-muted">本地存档</div>
+                  <div className="mt-0.5 truncate font-mono text-[12.5px] font-semibold text-foreground tabular-nums">
+                    {formatBytes(activeGame.total_bytes)}
+                    <span className="ml-1 text-[11px] font-normal text-muted">
+                      {activeGame.file_count} 项
+                    </span>
+                  </div>
+                </Surface>
+
+                <Surface variant="secondary" className="rounded-xl px-2.5 py-2">
+                  <div className="text-[11px] text-muted">最近变动</div>
+                  <div className="mt-0.5 truncate font-mono text-[12.5px] font-semibold text-foreground tabular-nums">
+                    {formatRelativeTime(activeGame.last_modified)}
+                  </div>
+                </Surface>
+
+                <Surface variant="secondary" className="rounded-xl px-2.5 py-2">
+                  <div className="text-[11px] text-muted">时光机节点</div>
+                  <div className="mt-0.5 truncate font-mono text-[12.5px] font-semibold text-foreground tabular-nums">
+                    {localSnaps.length} 本地
+                    {starredCount > 0 && (
+                      <span className="ml-1 text-[11px] font-normal text-warning">
+                        ★{starredCount}
+                      </span>
+                    )}
+                  </div>
+                </Surface>
               </div>
 
               {showNoteInput && (
@@ -659,7 +661,7 @@ export function HeroLibraryView() {
                         setBackupNote("");
                       }
                     }}
-                    placeholder="输入本次备份备注（例如：挑战 Boss 前 / 二周目起点），回车立即备份"
+                    placeholder="输入备份备注（如：打 Boss 前），按回车立即备份"
                     className="h-8.5 flex-1 text-[12.5px]"
                   />
                   <Button

@@ -60,7 +60,7 @@ export function HeroAddCustomGameModal() {
       <Modal.Container placement="center">
         <Modal.Dialog className="w-[min(31rem,calc(100vw-2rem))] max-w-none">
           <Modal.CloseTrigger />
-          <Modal.Header className="gap-2.5">
+          <Modal.Header className="mb-3 gap-2.5">
             <Modal.Icon className="bg-accent-soft text-accent">
               <Gamepad2 className="size-5" />
             </Modal.Icon>

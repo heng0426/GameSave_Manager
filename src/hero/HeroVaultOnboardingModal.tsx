@@ -47,7 +47,7 @@ export function HeroVaultOnboardingModal() {
     >
       <AlertDialog.Container placement="center">
         <AlertDialog.Dialog className="w-[min(30rem,calc(100vw-2rem))] max-w-none">
-          <AlertDialog.Header className="gap-2.5">
+          <AlertDialog.Header className="mb-3 gap-2.5">
             <AlertDialog.Icon className="bg-accent-soft text-accent">
               <HardDrive className="size-5" />
             </AlertDialog.Icon>
